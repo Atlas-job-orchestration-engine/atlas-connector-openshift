@@ -1,0 +1,62 @@
+# The portable container jobs Atlas can run on ANY container agent: OpenShift / Kubernetes
+# (as a Job), a Docker host such as AWS EC2 or a VM (as a container), and any future connector that
+# runs OCI images. One file, reviewed like code; agents mount it read-only and run nothing else.
+#
+# Atlas sends {"definition": "<name>", "env": {...}}; only env names in allowedEnv are accepted.
+# {registry} is replaced by `registry` below, or by ATLAS_IMAGE_REGISTRY on the agent.
+# Production agents set ATLAS_REQUIRE_DIGEST=true: every image must then be pinned
+# (`.../name@sha256:...`), which scripts/publish-images.sh prints after pushing.
+#
+# Atlas templates map by name: SIMPLE_SUCCESS -> simple-success, DELAYED_SUCCESS -> delayed-success,
+# SIMULATED_FAILURE -> simulated-failure, PARALLEL_BATCH -> parallel-batch; a CUSTOM job's image
+# name picks the app (.../atlas-apps/codebase-health:1 -> codebase-health).
+registry: ghcr.io/atlas-job-orchestration-engine
+definitions:
+  simple-success:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "simple-success start run=$ATLAS_JOB_RUN_ID"; sleep 10; echo "simple-success done"']
+    deadlineSeconds: 120
+    cpu: 100m
+    memory: 32Mi
+  delayed-success:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "delayed-success start"; sleep 45; echo "delayed-success done"']
+    deadlineSeconds: 300
+    cpu: 100m
+    memory: 32Mi
+  simulated-failure:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "simulated-failure: working"; sleep 5; echo "simulated-failure: giving up" >&2; exit 1']
+    deadlineSeconds: 120
+    cpu: 100m
+    memory: 32Mi
+  parallel-batch:
+    # Three work items in parallel inside one workload, so it is identical on every platform.
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'for i in 0 1 2; do (echo "item $i start"; sleep $((3 + i)); echo "item $i done") & done; wait; echo "3 items done"']
+    deadlineSeconds: 180
+    cpu: 300m
+    memory: 64Mi
+  codebase-health:
+    image: "{registry}/atlas-apps/codebase-health:1"
+    command: [python, /app/main.py]
+    allowedEnv: [MAX_TODOS]
+    deadlineSeconds: 300
+    cpu: 500m
+    memory: 256Mi
+  host-benchmark:
+    image: "{registry}/atlas-apps/host-benchmark:1"
+    command: [python, /app/main.py]
+    allowedEnv: [SECONDS_PER_TEST, MIN_SHA256_MBPS, MIN_DISK_MBPS]
+    deadlineSeconds: 300
+    cpu: "1"
+    memory: 512Mi
+  run-history-report:
+    # Reads Atlas's own API, so it is the one job that needs a network.
+    image: "{registry}/atlas-apps/run-history-report:1"
+    command: [python, /app/main.py]
+    allowedEnv: [HISTORY_API_URL, MIN_SUCCESS_RATE, LIMIT]
+    deadlineSeconds: 300
+    cpu: 500m
+    memory: 256Mi
+    network: true

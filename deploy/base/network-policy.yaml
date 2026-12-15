@@ -1,0 +1,25 @@
+# Job pods get no network unless their definition says `network: true` (label atlas.io/network=egress).
+# Enforced only where the network plugin implements NetworkPolicy (OpenShift OVN-Kubernetes does; kind's
+# default kindnet did not in our test).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-jobs-no-network
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/managed-by, operator: In, values: [atlas-openshift-agent]}
+      - {key: atlas.io/network, operator: NotIn, values: [egress]}
+  policyTypes: [Ingress, Egress]
+---
+# Network-enabled jobs may only make outbound connections (no inbound traffic).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-jobs-egress-only
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/managed-by: atlas-openshift-agent
+      atlas.io/network: egress
+  policyTypes: [Ingress]

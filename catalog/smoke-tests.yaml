@@ -1,0 +1,36 @@
+# Definitions used only by the agents' smoke tests (failure paths: exit codes, deadlines, missing
+# images, cancel). Load it next to container-jobs.yaml in test environments; never in production.
+registry: ghcr.io/atlas-job-orchestration-engine
+definitions:
+  hello:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "hello $WHO"; sleep 5']
+    allowedEnv: [WHO]
+    deadlineSeconds: 60
+    cpu: 100m
+    memory: 32Mi
+  exit-code:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "exiting with ${CODE:-3}"; exit ${CODE:-3}']
+    allowedEnv: [CODE]
+    deadlineSeconds: 60
+    cpu: 100m
+    memory: 32Mi
+  long-sleep:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "sleeping ${SECONDS_TO_SLEEP:-300}s"; sleep ${SECONDS_TO_SLEEP:-300}']
+    allowedEnv: [SECONDS_TO_SLEEP]
+    deadlineSeconds: 600
+    cpu: 100m
+    memory: 32Mi
+  deadline:
+    image: "{registry}/base/busybox:1.36"
+    command: [sh, -c, 'echo "never finishes"; sleep 300']
+    deadlineSeconds: 8
+    cpu: 100m
+    memory: 32Mi
+  missing-image:
+    image: "{registry}/atlas-apps/does-not-exist:1"
+    command: [sh, -c, 'true']
+    deadlineSeconds: 60
+    pullPolicy: Never

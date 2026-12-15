@@ -1,0 +1,276 @@
+{
+ "name": "module-boundaries",
+ "title": "Who may depend on whom (checked by scripts/check-boundaries.py)",
+ "width": 1900,
+ "height": 1080,
+ "nodes": [
+  {
+   "id": "coord",
+   "x": 760,
+   "y": 110,
+   "w": 380,
+   "h": 100,
+   "label": "atlas-execution-coordinator\nrouting-and-intake",
+   "fill": "violet"
+  },
+  {
+   "id": "pframe",
+   "x": 360,
+   "y": 300,
+   "w": 1180,
+   "h": 230,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "contracts",
+   "x": 760,
+   "y": 360,
+   "w": 380,
+   "h": 120,
+   "label": "contracts\nmessages \u00b7 ports \u00b7 schemas",
+   "fill": "yellow"
+  },
+  {
+   "id": "runtime",
+   "x": 400,
+   "y": 360,
+   "w": 300,
+   "h": 120,
+   "label": "worker-runtime\nKafka \u00b7 ledger \u00b7 outbox",
+   "fill": "blue"
+  },
+  {
+   "id": "testkit",
+   "x": 1200,
+   "y": 360,
+   "w": 300,
+   "h": 120,
+   "label": "testkit\nsimulator \u00b7 Mock Atlas",
+   "fill": "blue"
+  },
+  {
+   "id": "aframe",
+   "x": 60,
+   "y": 660,
+   "w": 760,
+   "h": 300,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "aws1",
+   "x": 100,
+   "y": 720,
+   "w": 300,
+   "h": 100,
+   "label": "common/auth\ncommon/event-support",
+   "fill": "orange"
+  },
+  {
+   "id": "aws2",
+   "x": 470,
+   "y": 720,
+   "w": 310,
+   "h": 100,
+   "label": "6 workers: batch, glue,\necs, lambda \u00d72, ec2-ssm",
+   "fill": "orange"
+  },
+  {
+   "id": "oframe",
+   "x": 1000,
+   "y": 660,
+   "w": 840,
+   "h": 300,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "adapter",
+   "x": 1040,
+   "y": 720,
+   "w": 300,
+   "h": 100,
+   "label": "adapter (library)\nfabric8 + contracts",
+   "fill": "green"
+  },
+  {
+   "id": "agent",
+   "x": 1460,
+   "y": 720,
+   "w": 340,
+   "h": 100,
+   "label": "agent (deployable)\nruntime + adapter",
+   "fill": "green"
+  },
+  {
+   "id": "next",
+   "x": 1460,
+   "y": 860,
+   "w": 340,
+   "h": 70,
+   "label": "snowflake \u00b7 linux (planned)",
+   "fill": "gray",
+   "dashed": true
+  }
+ ],
+ "edges": [
+  {
+   "from": "coord",
+   "to": "contracts",
+   "label": "contracts only",
+   "color": "black",
+   "label_at": [
+    1030,
+    265
+   ]
+  },
+  {
+   "from": "runtime",
+   "to": "contracts",
+   "label": "uses",
+   "color": "black"
+  },
+  {
+   "from": "testkit",
+   "to": "contracts",
+   "label": "uses",
+   "color": "black"
+  },
+  {
+   "from": "aws2",
+   "to": "runtime",
+   "label": "embeds",
+   "color": "blue",
+   "points": [
+    [
+     625,
+     720
+    ],
+    [
+     625,
+     480
+    ]
+   ],
+   "label_at": [
+    665,
+    600
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "runtime",
+   "label": "embeds",
+   "color": "blue",
+   "points": [
+    [
+     1630,
+     720
+    ],
+    [
+     1630,
+     570
+    ],
+    [
+     480,
+     570
+    ],
+    [
+     480,
+     480
+    ]
+   ],
+   "label_at": [
+    1700,
+    640
+   ]
+  },
+  {
+   "from": "adapter",
+   "to": "contracts",
+   "label": "implements ports",
+   "color": "green",
+   "points": [
+    [
+     1290,
+     720
+    ],
+    [
+     1290,
+     620
+    ],
+    [
+     1000,
+     620
+    ],
+    [
+     1000,
+     480
+    ]
+   ],
+   "label_at": [
+    1150,
+    645
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "adapter",
+   "label": "uses",
+   "color": "green"
+  },
+  {
+   "from": "aws2",
+   "to": "adapter",
+   "label": "\u2715 never",
+   "color": "red",
+   "points": [
+    [
+     780,
+     790
+    ],
+    [
+     1040,
+     790
+    ]
+   ],
+   "label_at": [
+    910,
+    760
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 380,
+   "y": 312,
+   "text": "connector-platform (shared, versioned libraries)",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 80,
+   "y": 672,
+   "text": "connectors/aws",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 1020,
+   "y": 672,
+   "text": "connectors/openshift",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 60,
+   "y": 1000,
+   "text": "Each family is its own microservice(s): own deployable, topics, consumer group, database, image. No imports across families; the platform imports no connector.",
+   "size": 17,
+   "color": "gray"
+  }
+ ]
+}

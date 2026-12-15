@@ -1,0 +1,32 @@
+# Least privilege: the agent may manage Jobs and read their pods and logs in ITS namespace only.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atlas-openshift-agent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: atlas-openshift-agent
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: atlas-openshift-agent
+subjects:
+  - kind: ServiceAccount
+    name: atlas-openshift-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: atlas-openshift-agent

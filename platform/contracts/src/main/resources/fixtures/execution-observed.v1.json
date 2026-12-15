@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "eventId": "33333333-3333-4333-8333-333333333333",
+  "eventType": "EXECUTION_OBSERVED",
+  "occurredAt": "2026-12-14T06:31:00Z",
+  "tenantId": "local",
+  "applicationId": "mock-atlas",
+  "workflowRunId": "workflow-1",
+  "nodeId": "transform",
+  "jobRunId": "job-1",
+  "attemptId": "attempt-1",
+  "connectorType": "AWS",
+  "targetRef": "simulator",
+  "targetVersion": 1,
+  "workerId": "aws-glue",
+  "routeVersion": 1,
+  "correlationId": "correlation-1",
+  "causationId": "11111111-1111-4111-8111-111111111111",
+  "observationKind": "NATIVE_TERMINAL",
+  "executionStatus": "SUCCEEDED",
+  "nativeExecutionId": "sim-example",
+  "nativeStatus": "SUCCEEDED",
+  "observedAt": "2026-12-14T06:31:00Z",
+  "observationSequence": 4,
+  "evidence": {
+    "source": "SIMULATOR",
+    "reference": "sim-example"
+  }
+}

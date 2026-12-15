@@ -1,0 +1,326 @@
+{
+ "name": "agent-architecture",
+ "title": "OpenShift agent: one microservice per namespace",
+ "width": 1960,
+ "height": 1060,
+ "nodes": [
+  {
+   "id": "frame",
+   "x": 660,
+   "y": 110,
+   "w": 1270,
+   "h": 820,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 380,
+   "w": 230,
+   "h": 120,
+   "label": "Atlas coordinator\n(Mock Atlas\ntoday)",
+   "fill": "violet"
+  },
+  {
+   "id": "kafka",
+   "x": 400,
+   "y": 380,
+   "w": 180,
+   "h": 120,
+   "label": "Kafka\nlane topics",
+   "fill": "orange"
+  },
+  {
+   "id": "catalog",
+   "x": 830,
+   "y": 160,
+   "w": 300,
+   "h": 100,
+   "label": "Job catalog\n(ConfigMap)",
+   "fill": "gray"
+  },
+  {
+   "id": "agent",
+   "x": 830,
+   "y": 380,
+   "w": 300,
+   "h": 160,
+   "label": "Agent pod\nworker-runtime\n+ OpenShift adapter",
+   "fill": "blue"
+  },
+  {
+   "id": "ledger",
+   "x": 830,
+   "y": 700,
+   "w": 300,
+   "h": 130,
+   "label": "Ledger PostgreSQL\ninbox \u00b7 intent \u00b7 outbox",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "k8s",
+   "x": 1280,
+   "y": 395,
+   "w": 220,
+   "h": 130,
+   "label": "Kubernetes API\n(Role: Jobs,\nPods, logs)",
+   "fill": "white"
+  },
+  {
+   "id": "p1",
+   "x": 1640,
+   "y": 190,
+   "w": 250,
+   "h": 90,
+   "label": "hello\nbusybox",
+   "fill": "green"
+  },
+  {
+   "id": "p2",
+   "x": 1640,
+   "y": 415,
+   "w": 250,
+   "h": 90,
+   "label": "exit-code \u00b7 deadline\nlong-sleep",
+   "fill": "green"
+  },
+  {
+   "id": "p3",
+   "x": 1640,
+   "y": 640,
+   "w": 250,
+   "h": 90,
+   "label": "codebase-health\nhost-benchmark",
+   "fill": "green"
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "kafka",
+   "label": "1  EXECUTION_REQUESTED\n/ CANCEL",
+   "color": "blue",
+   "points": [
+    [
+     270,
+     415
+    ],
+    [
+     400,
+     415
+    ]
+   ],
+   "label_at": [
+    335,
+    330
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "atlas",
+   "label": "6  EXECUTION_OBSERVED\n+ HEARTBEAT",
+   "color": "green",
+   "points": [
+    [
+     400,
+     465
+    ],
+    [
+     270,
+     465
+    ]
+   ],
+   "label_at": [
+    335,
+    560
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "agent",
+   "label": "2  own commands",
+   "color": "blue",
+   "points": [
+    [
+     580,
+     420
+    ],
+    [
+     830,
+     420
+    ]
+   ],
+   "label_at": [
+    745,
+    385
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "kafka",
+   "label": "5  outbox relay",
+   "color": "green",
+   "points": [
+    [
+     830,
+     500
+    ],
+    [
+     580,
+     500
+    ]
+   ],
+   "label_at": [
+    745,
+    540
+   ]
+  },
+  {
+   "from": "catalog",
+   "to": "agent",
+   "label": "registered definitions",
+   "color": "gray"
+  },
+  {
+   "from": "agent",
+   "to": "ledger",
+   "label": "durable before ack",
+   "color": "black",
+   "both": true
+  },
+  {
+   "from": "agent",
+   "to": "k8s",
+   "label": "3  create / get\n/ delete Job",
+   "color": "blue",
+   "points": [
+    [
+     1130,
+     425
+    ],
+    [
+     1280,
+     425
+    ]
+   ],
+   "label_at": [
+    1205,
+    365
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "agent",
+   "label": "4  Job + Pod\nstatus",
+   "color": "green",
+   "points": [
+    [
+     1280,
+     495
+    ],
+    [
+     1130,
+     495
+    ]
+   ],
+   "label_at": [
+    1205,
+    560
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "p1",
+   "label": "Job \u2192 Pod",
+   "color": "blue",
+   "points": [
+    [
+     1500,
+     430
+    ],
+    [
+     1570,
+     430
+    ],
+    [
+     1570,
+     235
+    ],
+    [
+     1640,
+     235
+    ]
+   ],
+   "label_at": [
+    1610,
+    205
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "p2",
+   "label": "",
+   "color": "blue",
+   "points": [
+    [
+     1500,
+     460
+    ],
+    [
+     1640,
+     460
+    ]
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "p3",
+   "label": "",
+   "color": "blue",
+   "points": [
+    [
+     1500,
+     490
+    ],
+    [
+     1570,
+     490
+    ],
+    [
+     1570,
+     685
+    ],
+    [
+     1640,
+     685
+    ]
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 680,
+   "y": 140,
+   "text": "kind cluster \u00b7 namespace atlas-agents \u00b7 Pod Security: restricted",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 1600,
+   "y": 780,
+   "text": "job pods: non-root \u00b7 read-only root\nno service-account token\nbackoffLimit 0 \u00b7 deadline \u00b7 TTL",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 990,
+   "text": "blue = commands out \u00b7 green = evidence back \u00b7 black = ledger writes \u00b7 gray = configuration     The agent only connects outwards: Kafka, its ledger, the Kubernetes API.",
+   "size": 17,
+   "color": "gray"
+  }
+ ]
+}

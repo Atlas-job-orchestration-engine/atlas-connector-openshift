@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "execution-observed",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "eventType": {
+      "const": "EXECUTION_OBSERVED"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "applicationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "workflowRunId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "jobRunId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "attemptId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "connectorType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
+    },
+    "targetRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "targetVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "correlationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "causationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "workerId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,95}$"
+    },
+    "routeVersion": {
+      "const": 1
+    },
+    "observationKind": {
+      "enum": [
+        "COMMAND_ACCEPTED",
+        "SUBMISSION_ACKNOWLEDGED",
+        "NATIVE_PROGRESS",
+        "NATIVE_TERMINAL",
+        "SUBMISSION_REJECTED",
+        "UNCERTAIN",
+        "RECONCILIATION",
+        "CONTROL_OBSERVATION"
+      ]
+    },
+    "executionStatus": {
+      "enum": [
+        "SUBMITTING",
+        "SUBMITTED",
+        "QUEUED",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELLED",
+        "TIMED_OUT",
+        "UNKNOWN"
+      ]
+    },
+    "nativeExecutionId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nativeStatus": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observationSequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "source",
+        "reference"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "tenantId",
+    "applicationId",
+    "workflowRunId",
+    "nodeId",
+    "jobRunId",
+    "attemptId",
+    "connectorType",
+    "targetRef",
+    "targetVersion",
+    "correlationId",
+    "workerId",
+    "routeVersion",
+    "observationKind",
+    "executionStatus",
+    "nativeExecutionId",
+    "nativeStatus",
+    "observedAt",
+    "observationSequence",
+    "evidence"
+  ]
+}

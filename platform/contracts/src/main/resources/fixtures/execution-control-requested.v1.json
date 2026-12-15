@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "eventId": "22222222-2222-4222-8222-222222222222",
+  "eventType": "EXECUTION_CONTROL_REQUESTED",
+  "occurredAt": "2026-12-14T06:30:00Z",
+  "tenantId": "local",
+  "applicationId": "mock-atlas",
+  "workflowRunId": "workflow-1",
+  "nodeId": "transform",
+  "jobRunId": "job-1",
+  "attemptId": "attempt-1",
+  "connectorType": "AWS",
+  "jobType": "GLUE_ETL_JOB",
+  "targetRef": "simulator",
+  "targetVersion": 1,
+  "correlationId": "correlation-1",
+  "route": {
+    "workerId": "aws-glue",
+    "routeVersion": 1
+  },
+  "controlAction": "CANCEL",
+  "controlRequestId": "control-1"
+}

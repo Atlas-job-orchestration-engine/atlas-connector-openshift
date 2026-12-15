@@ -1,0 +1,64 @@
+# The agent's own ledger (UCS JDBC profile: inbox, attempt intent, outbox). Local development only:
+# credentials are fixtures and storage is ephemeral; use a managed database with a Secret elsewhere.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: atlas-agent-ledger
+type: Opaque
+stringData:
+  url: jdbc:postgresql://atlas-agent-ledger:5432/atlas_agent
+  username: atlas_agent
+  password: local_agent_only
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-agent-ledger
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: atlas-agent-ledger}
+  template:
+    metadata:
+      labels: {app: atlas-agent-ledger}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: POSTGRES_DB, value: atlas_agent}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: username}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: password}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "atlas_agent", "-d", "atlas_agent"]}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: run, mountPath: /var/run/postgresql}
+      volumes:
+        - {name: data, emptyDir: {}}
+        - {name: run, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-agent-ledger
+spec:
+  selector: {app: atlas-agent-ledger}
+  ports: [{port: 5432, targetPort: 5432}]

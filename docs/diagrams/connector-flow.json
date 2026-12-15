@@ -1,0 +1,327 @@
+{
+ "name": "connector-flow",
+ "title": "Atlas OpenShift connector: trigger \u2192 connector \u2192 observation",
+ "width": 2000,
+ "height": 960,
+ "nodes": [
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 200,
+   "w": 220,
+   "h": 520,
+   "label": "Atlas\ncoordinator\n\n(Mock Atlas\nin local tests)",
+   "fill": "violet"
+  },
+  {
+   "id": "cmd",
+   "x": 420,
+   "y": 200,
+   "w": 300,
+   "h": 120,
+   "label": "command topic\natlas.execution.command\n.openshift.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "obs",
+   "x": 420,
+   "y": 600,
+   "w": 300,
+   "h": 120,
+   "label": "observed topic\natlas.execution.observed\n.openshift.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "frame",
+   "x": 850,
+   "y": 130,
+   "w": 690,
+   "h": 660,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "trigger",
+   "x": 870,
+   "y": 200,
+   "w": 280,
+   "h": 120,
+   "label": "1  Trigger\nCommandListener\n+ catalog admission",
+   "fill": "blue"
+  },
+  {
+   "id": "conn",
+   "x": 1230,
+   "y": 200,
+   "w": 260,
+   "h": 120,
+   "label": "2  Connector\nOpenShiftJobAdapter",
+   "fill": "blue"
+  },
+  {
+   "id": "ledger",
+   "x": 1030,
+   "y": 390,
+   "w": 320,
+   "h": 120,
+   "label": "Ledger PostgreSQL\ninbox \u00b7 intent \u00b7 outbox",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "observe",
+   "x": 930,
+   "y": 600,
+   "w": 420,
+   "h": 120,
+   "label": "3  Observation\nobserve every 2 s \u00b7 outbox relay\nheartbeat every 15 s",
+   "fill": "green"
+  },
+  {
+   "id": "k8s",
+   "x": 1680,
+   "y": 200,
+   "w": 260,
+   "h": 120,
+   "label": "Kubernetes API\n(namespaced Role)",
+   "fill": "white"
+  },
+  {
+   "id": "pods",
+   "x": 1680,
+   "y": 430,
+   "w": 260,
+   "h": 120,
+   "label": "Job pods\nhello \u00b7 exit-code\n\u00b7 apps",
+   "fill": "white"
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "cmd",
+   "label": "RUN / CANCEL",
+   "color": "blue",
+   "points": [
+    [
+     260,
+     260
+    ],
+    [
+     420,
+     260
+    ]
+   ],
+   "label_at": [
+    340,
+    215
+   ]
+  },
+  {
+   "from": "cmd",
+   "to": "trigger",
+   "label": "this lane's\ncommands",
+   "color": "blue",
+   "points": [
+    [
+     720,
+     260
+    ],
+    [
+     870,
+     260
+    ]
+   ],
+   "label_at": [
+    785,
+    215
+   ]
+  },
+  {
+   "from": "trigger",
+   "to": "ledger",
+   "label": "save command\n+ intent PENDING",
+   "color": "black",
+   "points": [
+    [
+     1010,
+     320
+    ],
+    [
+     1010,
+     450
+    ],
+    [
+     1030,
+     450
+    ]
+   ],
+   "label_at": [
+    930,
+    385
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "conn",
+   "label": "claim\n(lease)",
+   "color": "black",
+   "points": [
+    [
+     1350,
+     450
+    ],
+    [
+     1400,
+     450
+    ],
+    [
+     1400,
+     320
+    ]
+   ],
+   "label_at": [
+    1455,
+    395
+   ]
+  },
+  {
+   "from": "conn",
+   "to": "k8s",
+   "label": "create Job\natlas-<hash>",
+   "color": "blue",
+   "points": [
+    [
+     1490,
+     260
+    ],
+    [
+     1680,
+     260
+    ]
+   ],
+   "label_at": [
+    1585,
+    215
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "pods",
+   "label": "starts pod",
+   "color": "gray"
+  },
+  {
+   "from": "pods",
+   "to": "observe",
+   "label": "Job + Pod\nstatus",
+   "color": "green",
+   "points": [
+    [
+     1680,
+     520
+    ],
+    [
+     1600,
+     520
+    ],
+    [
+     1600,
+     680
+    ],
+    [
+     1350,
+     680
+    ]
+   ],
+   "label_at": [
+    1475,
+    645
+   ]
+  },
+  {
+   "from": "observe",
+   "to": "ledger",
+   "label": "fact \u2192 outbox",
+   "color": "black",
+   "points": [
+    [
+     1140,
+     600
+    ],
+    [
+     1140,
+     510
+    ]
+   ],
+   "label_at": [
+    1060,
+    555
+   ]
+  },
+  {
+   "from": "observe",
+   "to": "obs",
+   "label": "facts seq 1..n\n+ heartbeat",
+   "color": "green",
+   "points": [
+    [
+     930,
+     660
+    ],
+    [
+     720,
+     660
+    ]
+   ],
+   "label_at": [
+    825,
+    615
+   ]
+  },
+  {
+   "from": "obs",
+   "to": "atlas",
+   "label": "SUBMITTED \u2192\n\u2026 \u2192 SUCCEEDED",
+   "color": "green",
+   "points": [
+    [
+     420,
+     660
+    ],
+    [
+     260,
+     660
+    ]
+   ],
+   "label_at": [
+    340,
+    615
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 870,
+   "y": 150,
+   "text": "Agent: one per namespace (or on your machine via scripts/local.sh)",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 830,
+   "text": "Commands are keyed tenant:jobRunId. A refused command (unknown definition, env not allowed) gets one FAILED fact straight from the Trigger; nothing runs.",
+   "size": 17,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 880,
+   "text": "blue = commands going out  \u00b7  green = facts coming back  \u00b7  black = ledger reads/writes  \u00b7  orange = Kafka topics",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

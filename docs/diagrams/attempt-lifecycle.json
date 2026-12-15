@@ -1,0 +1,301 @@
+{
+ "name": "attempt-lifecycle",
+ "title": "One attempt through the agent (numbers = order)",
+ "width": 1960,
+ "height": 1100,
+ "nodes": [
+  {
+   "id": "cmd",
+   "x": 40,
+   "y": 140,
+   "w": 260,
+   "h": 100,
+   "label": "Kafka\ncommand topic",
+   "fill": "orange"
+  },
+  {
+   "id": "listener",
+   "x": 470,
+   "y": 140,
+   "w": 280,
+   "h": 100,
+   "label": "CommandListener\nroute + admission",
+   "fill": "blue"
+  },
+  {
+   "id": "intent",
+   "x": 930,
+   "y": 130,
+   "w": 300,
+   "h": 120,
+   "label": "Ledger: inbox\n+ intent PENDING",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "claim",
+   "x": 930,
+   "y": 470,
+   "w": 300,
+   "h": 100,
+   "label": "WorkerTasks\nclaim + lease + fence",
+   "fill": "blue"
+  },
+  {
+   "id": "submit",
+   "x": 1400,
+   "y": 470,
+   "w": 280,
+   "h": 100,
+   "label": "adapter.submit\nJob atlas-<hash>",
+   "fill": "blue"
+  },
+  {
+   "id": "k8s",
+   "x": 1400,
+   "y": 140,
+   "w": 280,
+   "h": 100,
+   "label": "Kubernetes API",
+   "fill": "white"
+  },
+  {
+   "id": "observe",
+   "x": 1400,
+   "y": 800,
+   "w": 280,
+   "h": 110,
+   "label": "adapter.observe\nJob + Pods \u2192 status",
+   "fill": "blue"
+  },
+  {
+   "id": "outbox",
+   "x": 930,
+   "y": 790,
+   "w": 300,
+   "h": 130,
+   "label": "Ledger: outbox\nsequence 1, 2, 3 \u2026",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "relay",
+   "x": 470,
+   "y": 805,
+   "w": 280,
+   "h": 100,
+   "label": "Outbox relay\n(in order)",
+   "fill": "blue"
+  },
+  {
+   "id": "obs",
+   "x": 40,
+   "y": 805,
+   "w": 260,
+   "h": 100,
+   "label": "Kafka\nobservation topic",
+   "fill": "orange"
+  }
+ ],
+ "edges": [
+  {
+   "from": "cmd",
+   "to": "listener",
+   "label": "1  EXECUTION_REQUESTED",
+   "color": "blue",
+   "points": [
+    [
+     300,
+     175
+    ],
+    [
+     470,
+     175
+    ]
+   ],
+   "label_at": [
+    385,
+    112
+   ]
+  },
+  {
+   "from": "listener",
+   "to": "cmd",
+   "label": "3  ack after commit",
+   "color": "gray",
+   "points": [
+    [
+     470,
+     215
+    ],
+    [
+     300,
+     215
+    ]
+   ],
+   "label_at": [
+    385,
+    260
+   ]
+  },
+  {
+   "from": "listener",
+   "to": "intent",
+   "label": "2  insert\n(dedupe)",
+   "color": "black",
+   "label_at": [
+    840,
+    135
+   ]
+  },
+  {
+   "from": "intent",
+   "to": "claim",
+   "label": "4  claim PENDING",
+   "color": "black",
+   "label_at": [
+    1190,
+    360
+   ]
+  },
+  {
+   "from": "claim",
+   "to": "submit",
+   "label": "5  submit\n(no DB lock)",
+   "color": "blue",
+   "label_at": [
+    1315,
+    465
+   ]
+  },
+  {
+   "from": "submit",
+   "to": "k8s",
+   "label": "6  create Job\n409 \u2192 adopt own",
+   "color": "blue",
+   "label_at": [
+    1660,
+    355
+   ]
+  },
+  {
+   "from": "submit",
+   "to": "outbox",
+   "label": "7  SUBMITTED + nativeId",
+   "color": "green",
+   "points": [
+    [
+     1400,
+     550
+    ],
+    [
+     1310,
+     550
+    ],
+    [
+     1310,
+     830
+    ],
+    [
+     1230,
+     830
+    ]
+   ],
+   "label_at": [
+    1175,
+    700
+   ]
+  },
+  {
+   "from": "observe",
+   "to": "k8s",
+   "label": "8  get Job + Pods\nevery 2 s",
+   "color": "blue",
+   "points": [
+    [
+     1680,
+     855
+    ],
+    [
+     1770,
+     855
+    ],
+    [
+     1770,
+     190
+    ],
+    [
+     1680,
+     190
+    ]
+   ],
+   "label_at": [
+    1865,
+    520
+   ]
+  },
+  {
+   "from": "observe",
+   "to": "outbox",
+   "label": "9  RUNNING \u00b7 terminal\n(NO_CHANGE: nothing)",
+   "color": "green",
+   "points": [
+    [
+     1400,
+     880
+    ],
+    [
+     1230,
+     880
+    ]
+   ],
+   "label_at": [
+    1315,
+    950
+   ]
+  },
+  {
+   "from": "outbox",
+   "to": "relay",
+   "label": "10",
+   "color": "green",
+   "label_at": [
+    840,
+    830
+   ]
+  },
+  {
+   "from": "relay",
+   "to": "obs",
+   "label": "11  EXECUTION_OBSERVED",
+   "color": "green",
+   "label_at": [
+    385,
+    770
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 320,
+   "text": "Before 3 nothing is acknowledged: a crash means Kafka redelivers,\nand the inbox + unique attempt key make the redelivery harmless.",
+   "size": 17,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 470,
+   "text": "Submit outcome unclear (timeout, lease lost)?\nLook the Job up by its deterministic name;\nnot found \u2192 UNKNOWN. Never a blind second submit.",
+   "size": 17,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 1010,
+   "text": "blue = calls \u00b7 green = evidence \u00b7 black = ledger \u00b7 gray = Kafka offset     Cancel: control CANCEL \u2192 next observe deletes a running Job \u2192 CANCELLED (a finished Job keeps its real result).",
+   "size": 17,
+   "color": "gray"
+  }
+ ]
+}

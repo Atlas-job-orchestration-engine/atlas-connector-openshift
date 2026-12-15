@@ -1,0 +1,21 @@
+**/target/
+.idea/
+*.iml
+.DS_Store
+.env
+.env.*
+!.env.example
+**/.terraform/
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+*.log
+.atlas-git/
+# IDE / Python caches
+.project
+.classpath
+.factorypath
+.settings/
+__pycache__/
+*.pyc
+local/.run/

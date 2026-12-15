@@ -1,0 +1,40 @@
+# Developer overlay for a local kind cluster: a throwaway ledger PostgreSQL in the namespace, Kafka on
+# the kind Docker network, images loaded into kind (never pulled), the smoke-test definitions added.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: atlas-agents
+resources:
+  - namespace.yaml
+  - ledger-postgres.yaml
+  - ../../base
+images:
+  - name: atlas-openshift-agent
+    newName: atlas-openshift-agent
+    newTag: local
+configMapGenerator:
+  - name: atlas-agent-config
+    literals:
+      - ATLAS_LANE=kind-atlas-agents
+      - ATLAS_TENANTS=local,atlas
+      - ATLAS_KAFKA_BOOTSTRAP_SERVERS=atlas-kafka:9092
+      - ATLAS_IMAGE_REGISTRY=localhost
+      - ATLAS_DEFINITIONS_FILE=/app/catalog/container-jobs.yaml,/app/catalog/smoke-tests.yaml
+      - ATLAS_JOB_RUN_AS_USER=65534
+patches:
+  - target: {kind: Deployment, name: atlas-openshift-agent}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext/runAsUser
+        value: 10001
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+      - op: add
+        path: /spec/template/spec/initContainers
+        value:
+          - name: wait-for-ledger
+            image: postgres:16-alpine
+            imagePullPolicy: IfNotPresent
+            command: ["sh", "-c", "until pg_isready -h atlas-agent-ledger -p 5432 -U atlas_agent -d atlas_agent; do sleep 2; done"]
+            securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+            resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}

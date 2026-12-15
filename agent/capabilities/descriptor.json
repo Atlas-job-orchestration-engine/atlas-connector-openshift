@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "workerId": "openshift-<lane>",
+  "connectorType": "OPENSHIFT",
+  "jobType": "OPENSHIFT_JOB",
+  "routeVersion": 1,
+  "simulator": "SUPPORTED",
+  "nativeExecution": "VERIFIED_LOCAL_KIND",
+  "nativeCancellation": "VERIFIED_LOCAL_KIND",
+  "nativeOperation": "batch/v1 Job create (registered job definitions only)"
+}

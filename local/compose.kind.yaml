@@ -1,0 +1,10 @@
+# Joins Kafka to the "kind" Docker network, so an agent deployed INTO a kind cluster
+# (deploy/overlays/local-kind) reaches it as atlas-kafka:9092.
+services:
+  kafka:
+    networks: [default, kind]
+  topics:
+    networks: [default, kind]
+networks:
+  kind:
+    external: true

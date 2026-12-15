@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AWS target registration snapshot",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "tenantId",
+    "applicationId",
+    "targetRef",
+    "targetVersion",
+    "connectorType",
+    "jobType",
+    "integrationStrategy",
+    "credentialRef",
+    "nativeConfig",
+    "parameterSchemaRef",
+    "observationPolicyRef",
+    "exitCriteriaRef",
+    "route"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "applicationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "connectorType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
+    },
+    "jobType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+    },
+    "integrationStrategy": {
+      "enum": [
+        "SIMULATION",
+        "NATIVE_API"
+      ]
+    },
+    "credentialRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "nativeConfig": {
+      "type": "object"
+    },
+    "parameterSchemaRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observationPolicyRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exitCriteriaRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route": {
+      "type": "object",
+      "required": [
+        "workerId",
+        "routeVersion"
+      ],
+      "properties": {
+        "workerId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,95}$"
+        },
+        "routeVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "integrationStrategy": {
+            "const": "NATIVE_API"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "credentialRef": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}

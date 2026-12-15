@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "tenantId": "local",
+  "applicationId": "mock-atlas",
+  "targetRef": "simulator",
+  "targetVersion": 1,
+  "connectorType": "AWS",
+  "jobType": "GLUE_ETL_JOB",
+  "integrationStrategy": "SIMULATION",
+  "credentialRef": null,
+  "nativeConfig": {},
+  "parameterSchemaRef": "local-simulator-v1",
+  "observationPolicyRef": "local-simulator-v1",
+  "exitCriteriaRef": "local-technical-success-v1",
+  "route": {
+    "workerId": "aws-glue",
+    "routeVersion": 1
+  }
+}

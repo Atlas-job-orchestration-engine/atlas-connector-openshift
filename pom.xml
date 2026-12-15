@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>io.atlas.connector.openshift</groupId>
+    <artifactId>atlas-connector-openshift-reactor</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Atlas OpenShift connector</name>
+    <!-- Self-contained: platform/ carries the connector-neutral Kafka worker runtime this connector runs on
+         (contracts, worker-runtime, container-jobs, testkit). To be replaced by published atlas-platform
+         artifacts once that repo's runtime accepts connectors other than AWS. -->
+    <modules>
+        <module>build-parent</module>
+        <module>platform/contracts</module>
+        <module>platform/testkit</module>
+        <module>platform/worker-runtime</module>
+        <module>platform/container-jobs</module>
+        <module>adapter</module>
+        <module>agent</module>
+        <module>integration-tests</module>
+    </modules>
+</project>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Atlas OpenShift agent: how it works and how to verify it</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 10.2pt; line-height: 1.45; color: #111; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; letter-spacing: -0.01em; }
+  h2 { font-size: 15pt; border-bottom: 2px solid #111; padding-bottom: 3pt; margin: 20pt 0 8pt; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+  .sub { color: #555; margin: 0 0 14pt; }
+  .page { page-break-before: always; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #bbb; padding: 3.5pt 5pt; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  code, pre { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 8.4pt; }
+  pre { background: #f5f4ef; border: 1px solid #ddd; padding: 6pt 8pt; white-space: pre-wrap; page-break-inside: avoid; }
+  figure { margin: 8pt 0 12pt; page-break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #ddd; }
+  figcaption { font-size: 8.8pt; color: #555; margin-top: 3pt; }
+  .box { border-left: 4px solid #111; background: #f5f4ef; padding: 6pt 10pt; margin: 8pt 0; page-break-inside: avoid; }
+  .warn { border-left-color: #c92a2a; }
+  ol li, ul li { margin: 2pt 0; }
+  .cols { display: flex; gap: 14pt; } .cols > div { flex: 1; }
+  .ok { color: #2b8a3e; font-weight: bold; } .no { color: #c92a2a; font-weight: bold; }
+</style></head><body>
+
+<h1>Atlas OpenShift agent</h1>
+<p class="sub">How the agent works, in detail · how different container jobs run on pods · how to verify everything.<br>
+Repository <code>new_atlas</code>, connector <code>connectors/openshift</code> · 14 December 2026 · verified on a local kind cluster (Kubernetes 1.35).</p>
+
+<div class="box"><b>In one paragraph.</b> Atlas decides <i>what</i> should run and keeps the truth about every attempt.
+An <b>agent</b> is a small microservice that lives <i>inside</i> the namespace where the work happens. It receives
+commands from Atlas over Kafka, turns each one into a Kubernetes Job built only from a <b>registered</b> job
+definition, watches the Job and its pod, and reports facts back over Kafka, plus a heartbeat every 15 seconds. Everything
+the agent promises is written to its own small database <i>before</i> it acknowledges anything, so a crash, a
+redelivery or a Kafka outage never loses a result and never starts a job twice.</div>
+
+<h2>1. Why an agent, and what it is not</h2>
+<div class="cols"><div>
+<h3>Central connector (AWS workers today)</h3>
+<ul><li>Runs next to Atlas; calls the platform API over the network.</li>
+<li>Needs credentials for every target in one place.</li>
+<li>Simple to run: one deployment per job type.</li></ul>
+</div><div>
+<h3>Agent (OpenShift)</h3>
+<ul><li>Runs <b>in the target namespace</b>; only connects <b>outwards</b> (Kafka, its ledger, the Kubernetes API).</li>
+<li>Uses the namespace's own service account, limited by a Role to Jobs, Pods and logs <i>of that namespace</i>.</li>
+<li>Atlas holds no cluster credentials and needs no network path into the cluster.</li></ul>
+</div></div>
+<p>Both are built from the <b>same shared libraries</b> (contracts, worker runtime, test kit) and speak the same
+messages. "Agent" is a <i>deployment profile</i>, not a different architecture. An agent is not a remote shell: it can
+only start the workloads listed in its catalog, with environment variables that the catalog allows.</p>
+
+<h2>2. The pieces</h2>
+<figure><img src="../diagrams/agent-architecture.png"><figcaption>Figure 1 · One agent per namespace (lane). Numbers show the order of a normal run. Editable: <code>docs/diagrams/agent-architecture.excalidraw</code>.</figcaption></figure>
+<table>
+<tr><th>Piece</th><th>Where</th><th>Job</th></tr>
+<tr><td>Atlas coordinator</td><td>central (Mock Atlas from the test kit plays it today)</td><td>creates attempts, pins each to a worker route, decides the final outcome, retries</td></tr>
+<tr><td>Kafka lane topics</td><td><code>atlas.execution.command.openshift.&lt;lane&gt;.v1</code> / <code>…observed…</code></td><td>one pair per agent, so ACLs bind an agent to exactly its own topics</td></tr>
+<tr><td>Agent pod</td><td>namespace <code>atlas-agents</code></td><td>shared <code>worker-runtime</code> + <code>OpenShiftJobAdapter</code> + <code>OpenShiftAdmission</code></td></tr>
+<tr><td>Ledger PostgreSQL</td><td>beside the agent</td><td><code>command_inbox</code>, <code>attempt_intent</code>, <code>control_inbox</code>, <code>observation_outbox</code>, <code>command_quarantine</code></td></tr>
+<tr><td>Job catalog</td><td>ConfigMap <code>atlas-agent-definitions</code></td><td>the only images/commands the agent will run; reviewed like code</td></tr>
+<tr><td>Job pods</td><td>same namespace</td><td>non-root, read-only root, no token, all capabilities dropped, requests = limits, <code>backoffLimit 0</code>, deadline, TTL 1 h</td></tr>
+</table>
+
+<h2 class="page">3. The life of one attempt</h2>
+<figure><img src="../diagrams/attempt-lifecycle.png"><figcaption>Figure 2 · One attempt through the agent. Blue = calls, green = evidence, black = ledger.</figcaption></figure>
+<ol>
+<li><b>Command arrives</b> on the lane's command topic (key <code>tenantId:jobRunId</code>).</li>
+<li><b>Validate.</b> Shared checks (schema version, route, partition key), then the agent's admission: tenant allowed,
+target and version are this namespace, the definition exists, every env name is on that definition's allow-list.
+Refused commands go to <code>command_quarantine</code> with a reason (<code>UNKNOWN_DEFINITION</code>,
+<code>ENV_NOT_ALLOWED</code>, …) and produce <b>no</b> observation.</li>
+<li><b>Make it durable, then acknowledge.</b> One transaction writes the inbox row (deduplicated by event id and payload
+fingerprint) and the attempt intent (<code>PENDING</code>, unique per attempt and per idempotency key), plus the first
+observation <code>SUBMITTING</code> into the outbox. Only then is the Kafka offset committed.</li>
+<li><b>Claim.</b> A scheduler claims one attempt at a time with <code>FOR UPDATE SKIP LOCKED</code>, a 30-second lease and a
+<b>fence</b> number, so a stale worker can never overwrite a newer one.</li>
+<li><b>Submit</b>, outside any database transaction: build the Job from the catalog definition and create it with a
+<b>deterministic name</b> <code>atlas-&lt;sha256(tenant:jobRun:attempt)[0:24]&gt;</code>.</li>
+<li>If the API answers <b>409 Already exists</b>, the agent reads the Job and <b>adopts</b> it only if its annotation carries the
+same idempotency key. If the answer is unclear (timeout, 5xx), it looks the Job up; not found → <b>UNKNOWN</b>.
+It never blindly submits again: Atlas decides after reconciling.</li>
+<li><b>SUBMITTED</b> + native id <code>namespace/name/uid</code> go into the outbox in the same transaction as the state change.</li>
+<li><b>Observe</b> every 2 s: read the Job and its pods.</li>
+<li>Map to a status (table below). <b>NO_CHANGE</b> (still pending, or the same status as last time) publishes nothing.
+New facts (<b>RUNNING</b>, a terminal status) are written to the outbox with the next sequence number.</li>
+<li><b>Relay</b> publishes outbox rows strictly in sequence order per attempt; a row is marked published only after Kafka acknowledged it.</li>
+<li>Atlas receives <b>EXECUTION_OBSERVED</b> and applies it to the attempt.</li>
+</ol>
+
+<h3>From Kubernetes facts to Atlas statuses</h3>
+<table>
+<tr><th>Kubernetes</th><th>Agent reports</th><th>Evidence example</th></tr>
+<tr><td>Job condition <code>Complete</code></td><td>SUCCEEDED</td><td><code>exit=0 durationMs=7000</code></td></tr>
+<tr><td>Job <code>Failed</code>, reason <code>DeadlineExceeded</code></td><td>TIMED_OUT</td><td><code>deadline exceeded</code></td></tr>
+<tr><td>Job <code>Failed</code>, other reason</td><td>FAILED</td><td><code>exit=7 reason=BackoffLimitExceeded</code></td></tr>
+<tr><td>Container waiting <code>InvalidImageName</code>, <code>ErrImageNeverPull</code>, <code>CreateContainerConfigError</code></td><td>FAILED at once (stuck Job deleted)</td><td><code>pod=… ErrImageNeverPull</code></td></tr>
+<tr><td><code>ErrImagePull</code> / <code>ImagePullBackOff</code></td><td>NO_CHANGE until 120 s, then FAILED</td><td><code>ImagePullBackOff for 121s</code></td></tr>
+<tr><td>Container running (or terminated, Job not yet updated)</td><td>RUNNING</td><td><code>pod=atlas-…-abcde</code></td></tr>
+<tr><td>No pod yet / pending</td><td>NO_CHANGE</td><td>—</td></tr>
+<tr><td>Cancel requested, Job still active</td><td>delete Job (background) → CANCELLED</td><td><code>deleted on cancel</code></td></tr>
+<tr><td>Cancel requested, Job already finished</td><td>the real result (never a fake cancel)</td><td><code>exit=0 …</code></td></tr>
+<tr><td>Job missing, or replaced (different uid)</td><td>UNKNOWN</td><td><code>missing or replaced</code></td></tr>
+</table>
+
+<h2 class="page">4. The messages</h2>
+<p>Command parameters are deliberately small: <code>{"definition": "exit-code", "env": {"CODE": "7"}}</code>. Image, command,
+CPU/memory and deadline come from the catalog. A real observation from the verification run:</p>
+<pre>{
+    "schemaVersion": 1,
+    "eventId": "7cfe68ac-9d42-4e86-abd0-9ce294d15e83",
+    "eventType": "EXECUTION_OBSERVED",
+    "occurredAt": "2026-12-14T09:27:23.083667490Z",
+    "tenantId": "local",
+    "applicationId": "mock-atlas",
+    "workflowRunId": "smoke",
+    "nodeId": "openshift-kind-atlas-agents",
+    "jobRunId": "acd7c1c5-4c84-4cdf-9982-e9bf9093a81e",
+    "attemptId": "3af7e1e0-b31f-4768-b83f-b1e906a91963",
+    "connectorType": "OPENSHIFT",
+    "targetRef": "kind-atlas-agents",
+    "targetVersion": 1,
+    "workerId": "openshift-kind-atlas-agents",
+    "routeVersion": 1,
+    "correlationId": "acd7c1c5-4c84-4cdf-9982-e9bf9093a81e",
+    "causationId": "83d5f35e-11f6-46e7-96be-e0aae4001465",
+    "observationKind": "NATIVE_TERMINAL",
+    "executionStatus": "FAILED",
+    "nativeExecutionId": "atlas-agents/atlas-bc905339df2ece9852b0c69a/acd70d21-6a45-47d3-8e9c-693d32718bd1",
+    "nativeStatus": "Failed/BackoffLimitExceeded",
+    "observedAt": "2026-12-14T09:27:23.083667490Z",
+    "observationSequence": 3,
+    "evidence": {
+        "source": "KUBERNETES_API",
+        "reference": "job/atlas-agents/atlas-bc905339df2ece9852b0c69a exit=7 reason=BackoffLimitExceeded"
+    }
+}</pre>
+<p>And a real heartbeat (published on the same topic, <code>eventType CONNECTOR_HEARTBEAT</code>; liveness only, never
+evidence about a job). Atlas can mark an agent OFFLINE after missed beats, and see a restart (new <code>instanceId</code>,
+<code>beat</code> back to 1):</p>
+<pre>{
+    "schemaVersion": 1,
+    "eventId": "e7d865a4-5867-4127-b994-92f3a078b936",
+    "eventType": "CONNECTOR_HEARTBEAT",
+    "occurredAt": "2026-12-14T09:35:02.186440010Z",
+    "connectorType": "OPENSHIFT",
+    "workerId": "openshift-kind-atlas-agents",
+    "jobType": "OPENSHIFT_JOB",
+    "routeVersion": 1,
+    "targetRef": "kind-atlas-agents",
+    "workerVersion": "0.1.0-SNAPSHOT",
+    "instanceId": "e1ed903b-06a8-4949-84d1-e404c42ca929",
+    "startedAt": "2026-12-14T09:30:56.814141497Z",
+    "beat": 17,
+    "health": "OK",
+    "healthDetail": "jobs in atlas-agents readable",
+    "attemptsByState": {
+        "CANCELLED": 3,
+        "FAILED": 4,
+        "SUCCEEDED": 8,
+        "TIMED_OUT": 2
+    },
+    "outboxBacklog": 0,
+    "quarantined": 6
+}</pre>
+
+<h2>5. Security model</h2>
+<table>
+<tr><th>Control</th><th>How</th><th>Verified</th></tr>
+<tr><td>Agent can touch only its namespace</td><td>Role: jobs create/get/list/watch/delete; pods get/list/watch; pods/log get</td>
+<td><code>auth can-i</code>: atlas-agents create jobs <span class="ok">yes</span>, get secrets <span class="no">no</span>, create pods <span class="no">no</span>; default / kube-system: all <span class="no">no</span></td></tr>
+<tr><td>No arbitrary images or scripts</td><td>registered catalog + env allow-list, max 256 chars, no control characters</td><td>unit tests + 3 refused commands in the smoke</td></tr>
+<tr><td>Hardened job pods</td><td>runAsNonRoot (UID assigned by OpenShift; 65534 on kind), seccomp RuntimeDefault, drop ALL, read-only root + <code>/tmp</code> emptyDir, no SA token, requests = limits</td><td>namespace enforces Pod Security <code>restricted</code>; pods admitted</td></tr>
+<tr><td>Job pods without network</td><td>NetworkPolicy <code>atlas-jobs-no-network</code></td><td class="no">not enforced by this kind cluster's CNI; re-check on OpenShift</td></tr>
+<tr><td>No secrets in evidence</td><td>evidence holds names, uid, exit code, reason; never env values or logs</td><td>unit test plants a value and checks receipts and observations</td></tr>
+</table>
+
+<h2 class="page">6. Microservice structure and boundaries</h2>
+<figure><img src="../diagrams/module-boundaries.png"><figcaption>Figure 3 · Shared libraries vs connector families. <code>scripts/check-boundaries.py</code> enforces it in CI.</figcaption></figure>
+<pre>connectors/openshift/
+  adapter/             library: OpenShiftJobAdapter, JobSpecFactory, JobStatusMapper, OpenShiftNaming,
+                       OpenShiftTarget  (+ 9 tests, mock API server); catalog + admission now shared:
+                       connector-platform/container-jobs (also used by the Docker agent)
+  agent/               deployable: OpenShiftAgent (Spring Boot), application.yaml, Dockerfile, capabilities/
+  deploy/              kustomize: base/ (rbac, agent, network-policy), overlays/production, overlays/local-kind
+  compose/             Kafka on the kind network + lane topics
+  integration-tests/   OpenShiftAgentSmokeTest (cluster), OpenShiftAgentSimulatorSmokeTest (no cluster)
+  scripts/             send-command.sh, watch-observations.sh
+  docs/                README, VERIFY, ADR 0001, route inventory, runbook, evidence, diagrams, this PDF</pre>
+<p>Changes to the shared platform so that a second connector family fits without special cases: <code>WorkerRoute</code>
+carries its <code>connectorType</code> (AWS topics unchanged, test-pinned); <code>ExecutionCommand.validate</code> checks the
+route's connector instead of a hard-coded "AWS"; a <code>CommandAdmission</code> port replaces simulator checks inside the
+runtime (the simulator now provides its own); evidence is labelled with the adapter's source; <code>NO_CHANGE</code> stops
+duplicate observations; an optional <code>NativeHealthProbe</code> port and heartbeat publisher. The AWS workers did not change.</p>
+
+<h2>7. Failure handling, demonstrated</h2>
+<table>
+<tr><th>What happened</th><th>What the agent did</th></tr>
+<tr><td>Same command delivered twice, and once more with a new event id</td><td>inbox / unique attempt key: one intent, one Job, no extra observations</td></tr>
+<tr><td>Agent pod killed while a job was RUNNING</td><td>new instance resumed from the ledger; Job kept running; a cancel sent after the restart ended it (#4 CANCELLED); no second Job</td></tr>
+<tr><td>Kafka stopped for 30 s while a job ran</td><td>SUCCEEDED waited in the outbox (<code>published=false</code>); delivered as #4 when Kafka returned</td></tr>
+<tr><td>Image not present (<code>ErrImageNeverPull</code>)</td><td>FAILED at once, stuck Job deleted to free the slot</td></tr>
+<tr><td>Submit outcome unknown</td><td>lookup by deterministic name; UNKNOWN if not provably ours; no blind resubmit</td></tr>
+</table>
+
+<h2 class="page">8. How to verify everything</h2>
+<table>
+<tr><th>Level</th><th>Run</th><th>Result on 14 Dec</th></tr>
+<tr><td>1 Boundaries</td><td><code>python3 scripts/check-boundaries.py</code></td><td>16 modules, 2 families ok; planted violation caught</td></tr>
+<tr><td>2 Tests</td><td><code>mvn -B -ntp clean verify</code></td><td>BUILD SUCCESS (adapter 9, ledger 2, catalog 2, route 2, pinned 1, simulator 2)</td></tr>
+<tr><td>3 No cluster</td><td>agent jar with <code>local-simulator</code> + <code>OpenShiftAgentSimulatorSmokeTest</code></td><td>5/5 scenarios</td></tr>
+<tr><td>4 Deploy</td><td><code>oc --context kind-cm-kuber apply -k connectors/openshift/deploy/overlays/local-kind</code> (then: <code>apply -f deploy/</code>)</td><td>agent Running, heartbeat OK</td></tr>
+<tr><td>5 Container jobs</td><td><code>-Datlas.openshift.smoke=true</code> <code>OpenShiftAgentSmokeTest</code></td><td>7 jobs, all expected outcomes, 45 s</td></tr>
+<tr><td>6 By hand</td><td><code>scripts/watch-observations.sh</code> + <code>scripts/send-command.sh hello WHO=me</code></td><td>live lines per fact + heartbeats</td></tr>
+<tr><td>7 Drills</td><td>delete the agent pod mid-job; <code>docker stop atlas-kafka</code> mid-job</td><td>as in §7</td></tr>
+</table>
+<h3>Results of the container jobs (level 5)</h3>
+<table>
+<tr><th>Definition</th><th>Image</th><th>Observed</th><th>Evidence</th></tr>
+<tr><td>hello</td><td>busybox:1.36</td><td>SUBMITTING → SUBMITTED → RUNNING → SUCCEEDED</td><td>exit=0, 7 s</td></tr>
+<tr><td>exit-code (CODE=7)</td><td>busybox:1.36</td><td>… → FAILED</td><td>exit=7</td></tr>
+<tr><td>deadline (8 s)</td><td>busybox:1.36</td><td>… → RUNNING → TIMED_OUT</td><td>deadline exceeded</td></tr>
+<tr><td>missing-image</td><td>localhost/atlas-apps/does-not-exist:1</td><td>… → FAILED</td><td>ErrImageNeverPull</td></tr>
+<tr><td>codebase-health</td><td>localhost/atlas-apps/codebase-health:1 (Python)</td><td>… → SUCCEEDED</td><td>exit=0, 3 s</td></tr>
+<tr><td>host-benchmark</td><td>localhost/atlas-apps/host-benchmark:1 (Python)</td><td>… → SUCCEEDED</td><td>exit=0, 7 s</td></tr>
+<tr><td>long-sleep, cancelled</td><td>busybox:1.36</td><td>… → RUNNING → CANCELLED</td><td>deleted on cancel</td></tr>
+</table>
+<p>Step-by-step commands, including the manual checks of Jobs, pod logs, annotations and the ledger:
+<code>connectors/openshift/docs/VERIFY.md</code>. Sanitised record: <code>docs/evidence/README.md</code>.</p>
+
+<h2>9. Not done yet</h2>
+<ul>
+<li>Run on OpenShift itself (rm2 / rm3 logins expired) with a Kafka reachable from the cluster; check that NetworkPolicy is enforced there.</li>
+<li><span class="ok">Done since:</span> the real Atlas backend now sends commands over Kafka and reads facts back (§10). Still open: <code>RECONCILE</code> control handling in the runtime; Kafka ACLs per lane.</li>
+<li>Re-run the kind smoke test with the new agent image (job type <code>CONTAINER_JOB</code>, refusals answered). The results in §8 are from the earlier image.</li>
+<li>Publish the images to ghcr.io (workflow written, not run) and put the real digests in the production overlay.</li>
+<li><code>NATIVE_STATE</code> persistence (no ledger database per namespace), connector controls PAUSE / RESUME / DRAIN, metrics.</li>
+<li>The ledger PostgreSQL in <code>overlays/local-kind</code> is a local fixture; production uses an existing database (Secret <code>atlas-agent-ledger</code>).</li>
+</ul>
+
+<h2 class="page">10. Production flow: real Atlas, any container agent</h2>
+<figure><img src="../../../../docs/diagrams/production-flow.png"><figcaption>Figure 4 · One job in production. kind is only for development.</figcaption></figure>
+<ul>
+<li><b>Atlas backend</b>: new targets <code>OPENSHIFT_AGENT</code> and <code>DOCKER_AGENT</code> (<code>namespace</code> = the agent's lane). Commands go to Kafka through a transactional outbox. A Kafka listener stores the newest fact per attempt and wakes the normal monitor, so retries, cancel and history work as for any other connector. <code>GET /api/agents</code> shows the agents' heartbeats.</li>
+<li><b>One catalog, any agent</b>: the 4 templates and 3 apps are registered once (<code>catalog/container-jobs.yaml</code>) and baked into the OpenShift agent and the new <b>Docker agent</b> (EC2 or any VM). Job type <code>CONTAINER_JOB</code> for both.</li>
+<li><b>Refusals are answered</b>: a command that is not allowed gets one <code>FAILED SUBMISSION_REJECTED &lt;reason&gt;</code>, so Atlas fails the job without retrying instead of waiting.</li>
+<li><b>Registry</b>: ghcr.io/kaarthik-07, images pinned by digest; agents refuse tags (<code>ATLAS_REQUIRE_DIGEST=true</code>).</li>
+<li><b>OpenShift production overlay</b>: no pinned UID (accepted by <code>restricted-v2</code>), Kafka SASL_SSL, pull secret, existing ledger database.</li>
+<li><b>Verified</b> without kind, through the Atlas REST API with the Docker agent: 6 of the 7 jobs ended as expected (run-history-report was blocked by the workstation firewall), the refusal and the cancel behaved correctly, the agent restarted mid-job and Kafka was stopped with commands waiting; 158 Atlas tests pass, including a real Kafka + PostgreSQL integration test.</li>
+</ul>
+<p>Full description, step-by-step EC2 install and the gap list: <code>docs/PRODUCTION.md</code>; evidence: <code>docs/evidence/atlas-docker-e2e.md</code>.</p>
+</body></html>

@@ -1,0 +1,282 @@
+{
+ "name": "local-test",
+ "title": "Testing it locally with scripts/local.sh (no Atlas)",
+ "width": 1860,
+ "height": 900,
+ "nodes": [
+  {
+   "id": "test",
+   "x": 40,
+   "y": 200,
+   "w": 300,
+   "h": 130,
+   "label": "local.sh test sim | cluster\n(Mock Atlas smoke)\nlocal.sh send <job>",
+   "fill": "violet"
+  },
+  {
+   "id": "watch",
+   "x": 40,
+   "y": 555,
+   "w": 300,
+   "h": 120,
+   "label": "local.sh watch\n+ test assertions",
+   "fill": "orange"
+  },
+  {
+   "id": "kframe",
+   "x": 470,
+   "y": 150,
+   "w": 360,
+   "h": 580,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "cmd",
+   "x": 500,
+   "y": 210,
+   "w": 300,
+   "h": 110,
+   "label": "command topic\n<lane> = local-sim\nor local-cluster",
+   "fill": "orange"
+  },
+  {
+   "id": "obs",
+   "x": 500,
+   "y": 560,
+   "w": 300,
+   "h": 110,
+   "label": "observed topic\n(same lane)",
+   "fill": "orange"
+  },
+  {
+   "id": "agent",
+   "x": 980,
+   "y": 330,
+   "w": 320,
+   "h": 150,
+   "label": "Agent jar on host\nport 18091\nlocal/.run/agent.log",
+   "fill": "blue"
+  },
+  {
+   "id": "ledger",
+   "x": 980,
+   "y": 610,
+   "w": 320,
+   "h": 130,
+   "label": "Ledger PostgreSQL\n(docker, :55440)\nledger_<lane>",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "sim",
+   "x": 1480,
+   "y": 170,
+   "w": 330,
+   "h": 110,
+   "label": "A. agent sim\nsimulated platform",
+   "fill": "green"
+  },
+  {
+   "id": "kind",
+   "x": 1480,
+   "y": 400,
+   "w": 330,
+   "h": 130,
+   "label": "B. agent cluster CTX NS\nKubernetes API\n(kind / OpenShift)",
+   "fill": "white"
+  },
+  {
+   "id": "pods",
+   "x": 1480,
+   "y": 660,
+   "w": 330,
+   "h": 100,
+   "label": "Job pods in NS",
+   "fill": "white"
+  }
+ ],
+ "edges": [
+  {
+   "from": "test",
+   "to": "cmd",
+   "label": "RUN / CANCEL",
+   "color": "blue",
+   "points": [
+    [
+     340,
+     265
+    ],
+    [
+     500,
+     265
+    ]
+   ],
+   "label_at": [
+    400,
+    235
+   ]
+  },
+  {
+   "from": "cmd",
+   "to": "agent",
+   "label": "consume",
+   "color": "blue",
+   "points": [
+    [
+     800,
+     265
+    ],
+    [
+     910,
+     265
+    ],
+    [
+     910,
+     380
+    ],
+    [
+     980,
+     380
+    ]
+   ],
+   "label_at": [
+    870,
+    235
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "sim",
+   "label": "A: fake outcomes",
+   "color": "blue",
+   "points": [
+    [
+     1300,
+     370
+    ],
+    [
+     1390,
+     370
+    ],
+    [
+     1390,
+     225
+    ],
+    [
+     1480,
+     225
+    ]
+   ],
+   "label_at": [
+    1395,
+    195
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "kind",
+   "label": "B: create /\nwatch Job",
+   "color": "blue",
+   "points": [
+    [
+     1300,
+     450
+    ],
+    [
+     1480,
+     450
+    ]
+   ],
+   "label_at": [
+    1390,
+    410
+   ]
+  },
+  {
+   "from": "kind",
+   "to": "pods",
+   "label": "runs",
+   "color": "gray"
+  },
+  {
+   "from": "agent",
+   "to": "ledger",
+   "label": "inbox \u00b7 intent\n\u00b7 outbox",
+   "color": "black",
+   "both": true
+  },
+  {
+   "from": "agent",
+   "to": "obs",
+   "label": "facts +\nheartbeat",
+   "color": "green",
+   "points": [
+    [
+     980,
+     440
+    ],
+    [
+     910,
+     440
+    ],
+    [
+     910,
+     615
+    ],
+    [
+     800,
+     615
+    ]
+   ],
+   "label_at": [
+    870,
+    665
+   ]
+  },
+  {
+   "from": "obs",
+   "to": "watch",
+   "label": "read",
+   "color": "green",
+   "points": [
+    [
+     500,
+     615
+    ],
+    [
+     340,
+     615
+    ]
+   ],
+   "label_at": [
+    420,
+    585
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 490,
+   "y": 165,
+   "text": "local Kafka (docker, :39192)",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 800,
+   "text": "local.sh up = Kafka + topics + ledger  \u00b7  local.sh agent sim | cluster CTX NS = start agent  \u00b7  local.sh down = remove all",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 840,
+   "text": "blue = commands  \u00b7  green = facts back  \u00b7  black = ledger  \u00b7  orange = Kafka topics / output",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

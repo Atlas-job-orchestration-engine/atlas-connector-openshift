@@ -1,0 +1,55 @@
+# One agent per namespace ("lane"). Settings: ConfigMap atlas-agent-config (made by the overlay);
+# secrets: atlas-agent-ledger (url, username, password) and, for secured Kafka, atlas-agent-kafka
+# (sasl-jaas-config). No UID is pinned: OpenShift assigns one from the namespace's range.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-openshift-agent
+  labels: {app: atlas-openshift-agent}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: atlas-openshift-agent}
+  template:
+    metadata:
+      labels: {app: atlas-openshift-agent}
+    spec:
+      serviceAccountName: atlas-openshift-agent
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agent
+          image: atlas-openshift-agent
+          envFrom:
+            - configMapRef: {name: atlas-agent-config}
+          env:
+            - {name: ATLAS_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - name: SPRING_DATASOURCE_URL
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: url}}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: username}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: password}}
+            - name: SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG
+              valueFrom: {secretKeyRef: {name: atlas-agent-kafka, key: sasl-jaas-config, optional: true}}
+          ports: [{containerPort: 8080, name: http}]
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 200m, memory: 384Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

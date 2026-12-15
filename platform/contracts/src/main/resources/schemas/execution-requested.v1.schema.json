@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "execution-requested",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "eventType": {
+      "const": "EXECUTION_REQUESTED"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tenantId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "applicationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "workflowRunId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "jobRunId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "attemptId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+    },
+    "connectorType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
+    },
+    "targetRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "targetVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "correlationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "causationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "jobType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+    },
+    "route": {
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,95}$"
+        },
+        "routeVersion": {
+          "const": 1
+        }
+      },
+      "required": [
+        "workerId",
+        "routeVersion"
+      ]
+    },
+    "attemptNumber": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "jobDefinitionVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "effectivePriority": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "parameters": {
+      "type": "object"
+    },
+    "submissionDeadlineAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "tenantId",
+    "applicationId",
+    "workflowRunId",
+    "nodeId",
+    "jobRunId",
+    "attemptId",
+    "connectorType",
+    "targetRef",
+    "targetVersion",
+    "correlationId",
+    "jobType",
+    "route",
+    "attemptNumber",
+    "jobDefinitionVersion",
+    "idempotencyKey",
+    "effectivePriority",
+    "parameters",
+    "submissionDeadlineAt"
+  ]
+}

@@ -1,0 +1,7 @@
+.git
+.atlas-git
+**/target
+**/.terraform
+**/*.tfstate*
+**/.env*
+.idea

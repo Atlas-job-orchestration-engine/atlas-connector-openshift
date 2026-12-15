@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AWS worker capability descriptor",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "workerId",
+    "connectorType",
+    "jobType",
+    "routeVersion",
+    "simulator",
+    "nativeExecution",
+    "nativeCancellation",
+    "nativeOperation"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "workerId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,95}$"
+    },
+    "connectorType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
+    },
+    "jobType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+    },
+    "routeVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "simulator": {
+      "enum": [
+        "SUPPORTED",
+        "UNSUPPORTED"
+      ]
+    },
+    "nativeExecution": {
+      "enum": [
+        "SUPPORTED",
+        "CONDITIONAL",
+        "UNSUPPORTED",
+        "UNVERIFIED"
+      ]
+    },
+    "nativeCancellation": {
+      "enum": [
+        "SUPPORTED",
+        "CONDITIONAL",
+        "UNSUPPORTED",
+        "UNVERIFIED"
+      ]
+    },
+    "nativeOperation": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

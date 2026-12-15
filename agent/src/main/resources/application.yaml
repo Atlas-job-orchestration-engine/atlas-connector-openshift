@@ -1,0 +1,50 @@
+# Every setting comes from the environment (ConfigMap atlas-agent-config + Secrets in deploy/).
+# Kafka security uses Spring's own variables, e.g. SPRING_KAFKA_SECURITY_PROTOCOL=SASL_SSL,
+# SPRING_KAFKA_PROPERTIES_SASL_MECHANISM=SCRAM-SHA-512, SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG (Secret),
+# SPRING_KAFKA_SSL_TRUST_STORE_LOCATION / _TYPE / _PASSWORD.
+spring:
+  application.name: openshift-agent
+  task.scheduling.pool.size: 3
+  kafka:
+    bootstrap-servers: ${ATLAS_KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: ${ATLAS_KAFKA_GROUP_ID:atlas-worker-openshift-${atlas.openshift.lane}-v1}
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 15000
+atlas:
+  simulator-enabled: ${ATLAS_SIMULATOR_ENABLED:false}
+  openshift:
+    lane: ${ATLAS_LANE}
+    namespace: ${ATLAS_NAMESPACE:${ATLAS_LANE}}
+    target-ref: ${ATLAS_TARGET_REF:${ATLAS_LANE}}
+    target-version: ${ATLAS_TARGET_VERSION:1}
+    tenants: ${ATLAS_TENANTS:atlas}
+    applications: ${ATLAS_APPLICATIONS:}
+    context: ${ATLAS_KUBE_CONTEXT:}
+    image-pull-grace-seconds: ${ATLAS_IMAGE_PULL_GRACE_SECONDS:120}
+    # The shared catalog is baked into the image (catalog/ in the repository); comma-separated list.
+    definitions-file: ${ATLAS_DEFINITIONS_FILE:/app/catalog/container-jobs.yaml}
+    image-registry: ${ATLAS_IMAGE_REGISTRY:}
+    require-digest: ${ATLAS_REQUIRE_DIGEST:false}
+    job-run-as-user: ${ATLAS_JOB_RUN_AS_USER:}
+  worker:
+    command-topic: ${ATLAS_COMMAND_TOPIC:atlas.execution.command.openshift.${atlas.openshift.lane}.v1}
+    observation-topic: ${ATLAS_OBSERVATION_TOPIC:atlas.execution.observed.openshift.${atlas.openshift.lane}.v1}
+    target-ref: ${atlas.openshift.target-ref}
+    poll-interval-seconds: 2
+    heartbeat:
+      enabled: true
+      interval-ms: ${ATLAS_HEARTBEAT_MS:15000}
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true

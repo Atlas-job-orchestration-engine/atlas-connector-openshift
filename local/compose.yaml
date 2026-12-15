@@ -1,0 +1,66 @@
+# Local Kafka + the agent's ledger PostgreSQL: everything the agent needs except a cluster.
+#   docker compose -f local/compose.yaml up -d          (scripts/local.sh up does this)
+# Host clients (the agent jar, Mock Atlas tests, scripts) use Kafka at 127.0.0.1:39192 and the ledger
+# at 127.0.0.1:55440. To let agent pods INSIDE a kind cluster reach Kafka as atlas-kafka:9092, add
+#   -f local/compose.kind.yaml
+name: atlas-openshift-local
+services:
+  kafka:
+    image: apache/kafka:3.9.2
+    container_name: atlas-kafka
+    ports:
+      - "127.0.0.1:39192:39192"
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:39192
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://atlas-kafka:9092,HOST://127.0.0.1:39192
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # The two topics of each lane: Atlas -> agent commands, agent -> Atlas facts + heartbeats.
+  topics:
+    image: apache/kafka:3.9.2
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      LANES: ${ATLAS_LANES:-local-sim local-cluster}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        for lane in $$LANES; do
+          for direction in command observed; do
+            /opt/kafka/bin/kafka-topics.sh --bootstrap-server atlas-kafka:9092 --create --if-not-exists \
+              --topic "atlas.execution.$${direction}.openshift.$${lane}.v1" --partitions 3 --replication-factor 1
+          done
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server atlas-kafka:9092 --list | grep openshift
+
+  # The agent's own database (inbox, attempts, outbox). Local fixture: fixed dev-only password.
+  ledger:
+    image: postgres:16-alpine
+    container_name: atlas-openshift-ledger
+    ports:
+      - "127.0.0.1:55440:5432"
+    environment:
+      POSTGRES_DB: atlas_agent
+      POSTGRES_USER: atlas_agent
+      POSTGRES_PASSWORD: local-dev-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas_agent -d atlas_agent"]
+      interval: 3s
+      retries: 30

@@ -1,0 +1,32 @@
+# Production: one copy of this overlay per team namespace (lane) on the real OpenShift clusters.
+#   1. set `namespace` and ATLAS_LANE below (lane = the namespace name is simplest)
+#   2. set the agent image digest printed by scripts/publish-images.sh (or by the CI publish job)
+#   3. create the secrets once (see ../../README.md "Production install"): atlas-agent-ledger,
+#      atlas-agent-kafka, and the registry pull secret linked to the agent's and default service accounts
+#   4. oc --context <cluster> apply -k deploy/overlays/production
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: team-a-batch            # CHANGE: the team namespace this agent serves
+resources:
+  - ../../base
+images:
+  - name: atlas-openshift-agent
+    newName: ghcr.io/atlas-job-orchestration-engine/atlas-openshift-agent
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000   # CHANGE: published digest
+configMapGenerator:
+  - name: atlas-agent-config
+    literals:
+      - ATLAS_LANE=team-a-batch                       # CHANGE with namespace
+      - ATLAS_TENANTS=atlas
+      - ATLAS_APPLICATIONS=atlas
+      - ATLAS_KAFKA_BOOTSTRAP_SERVERS=kafka-bootstrap.example.internal:9093   # CHANGE: your Kafka
+      - SPRING_KAFKA_SECURITY_PROTOCOL=SASL_SSL
+      - SPRING_KAFKA_PROPERTIES_SASL_MECHANISM=SCRAM-SHA-512
+      - ATLAS_IMAGE_REGISTRY=ghcr.io/atlas-job-orchestration-engine
+      - ATLAS_REQUIRE_DIGEST=true
+patches:
+  - target: {kind: ServiceAccount, name: atlas-openshift-agent}
+    patch: |-
+      - op: add
+        path: /imagePullSecrets
+        value: [{name: atlas-registry-pull}]
