@@ -1,0 +1,364 @@
+{
+ "name": "agent-end-to-end",
+ "title": "Inside the agent: one command, end to end (numbers = order)",
+ "width": 2160,
+ "height": 1060,
+ "nodes": [
+  {
+   "id": "cmd",
+   "x": 40,
+   "y": 160,
+   "w": 260,
+   "h": 110,
+   "label": "command topic\n\u2026command.openshift\n.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "listener",
+   "x": 420,
+   "y": 160,
+   "w": 300,
+   "h": 110,
+   "label": "CommandListener\nparse \u00b7 check route",
+   "fill": "blue"
+  },
+  {
+   "id": "admission",
+   "x": 420,
+   "y": 390,
+   "w": 300,
+   "h": 110,
+   "label": "CatalogAdmission\nknown job? env allowed?",
+   "fill": "blue"
+  },
+  {
+   "id": "ledger",
+   "x": 840,
+   "y": 360,
+   "w": 440,
+   "h": 180,
+   "label": "Ledger PostgreSQL\ncommand_inbox \u00b7 control_inbox\nattempt_intent \u00b7 observation_outbox",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "advance",
+   "x": 1400,
+   "y": 160,
+   "w": 300,
+   "h": 110,
+   "label": "WorkerTasks.advance\nevery 200 ms",
+   "fill": "blue"
+  },
+  {
+   "id": "adapter",
+   "x": 1400,
+   "y": 390,
+   "w": 300,
+   "h": 110,
+   "label": "OpenShiftJobAdapter\nsubmit \u00b7 observe \u00b7 cancel",
+   "fill": "blue"
+  },
+  {
+   "id": "k8s",
+   "x": 1840,
+   "y": 390,
+   "w": 260,
+   "h": 110,
+   "label": "Kubernetes API",
+   "fill": "white"
+  },
+  {
+   "id": "pod",
+   "x": 1840,
+   "y": 640,
+   "w": 260,
+   "h": 100,
+   "label": "Job pod\natlas-<hash>",
+   "fill": "white"
+  },
+  {
+   "id": "relay",
+   "x": 1400,
+   "y": 640,
+   "w": 300,
+   "h": 110,
+   "label": "WorkerTasks.relay\nevery 200 ms",
+   "fill": "green"
+  },
+  {
+   "id": "obs",
+   "x": 40,
+   "y": 640,
+   "w": 260,
+   "h": 110,
+   "label": "observed topic\n\u2026observed.openshift\n.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "hb",
+   "x": 840,
+   "y": 840,
+   "w": 440,
+   "h": 110,
+   "label": "WorkerHeartbeat (every 15 s)\nhealth probe + attempts by state",
+   "fill": "green"
+  }
+ ],
+ "edges": [
+  {
+   "from": "cmd",
+   "to": "listener",
+   "label": "1  RUN / CANCEL",
+   "color": "blue",
+   "points": [
+    [
+     300,
+     200
+    ],
+    [
+     420,
+     200
+    ]
+   ],
+   "label_at": [
+    360,
+    140
+   ]
+  },
+  {
+   "from": "listener",
+   "to": "cmd",
+   "label": "5  commit\noffset",
+   "color": "gray",
+   "points": [
+    [
+     420,
+     245
+    ],
+    [
+     300,
+     245
+    ]
+   ],
+   "label_at": [
+    360,
+    290
+   ]
+  },
+  {
+   "from": "listener",
+   "to": "admission",
+   "label": "2  allowed?",
+   "color": "blue",
+   "points": [
+    [
+     570,
+     270
+    ],
+    [
+     570,
+     390
+    ]
+   ],
+   "label_at": [
+    640,
+    330
+   ]
+  },
+  {
+   "from": "admission",
+   "to": "ledger",
+   "label": "3  intent PENDING\n(or 1 FAILED fact)",
+   "color": "black",
+   "points": [
+    [
+     720,
+     445
+    ],
+    [
+     840,
+     445
+    ]
+   ],
+   "label_at": [
+    780,
+    375
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "advance",
+   "label": "4  claim\n(lease 30 s)",
+   "color": "black",
+   "points": [
+    [
+     1060,
+     360
+    ],
+    [
+     1060,
+     215
+    ],
+    [
+     1400,
+     215
+    ]
+   ],
+   "label_at": [
+    1230,
+    180
+   ]
+  },
+  {
+   "from": "advance",
+   "to": "adapter",
+   "label": "6  submit / observe",
+   "color": "blue",
+   "points": [
+    [
+     1550,
+     270
+    ],
+    [
+     1550,
+     390
+    ]
+   ],
+   "label_at": [
+    1640,
+    330
+   ]
+  },
+  {
+   "from": "adapter",
+   "to": "k8s",
+   "label": "7  create / read\n/ delete Job",
+   "color": "blue",
+   "points": [
+    [
+     1700,
+     445
+    ],
+    [
+     1840,
+     445
+    ]
+   ],
+   "label_at": [
+    1770,
+    395
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "pod",
+   "label": "runs",
+   "color": "gray"
+  },
+  {
+   "from": "adapter",
+   "to": "ledger",
+   "label": "8  new status\n\u2192 outbox row",
+   "color": "black",
+   "points": [
+    [
+     1400,
+     470
+    ],
+    [
+     1280,
+     470
+    ]
+   ],
+   "label_at": [
+    1340,
+    520
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "relay",
+   "label": "9  unsent rows",
+   "color": "black",
+   "points": [
+    [
+     1200,
+     520
+    ],
+    [
+     1200,
+     670
+    ],
+    [
+     1400,
+     670
+    ]
+   ],
+   "label_at": [
+    1300,
+    640
+   ]
+  },
+  {
+   "from": "relay",
+   "to": "obs",
+   "label": "10  publish fact (key tenant:jobRunId)",
+   "color": "green",
+   "points": [
+    [
+     1400,
+     725
+    ],
+    [
+     300,
+     725
+    ]
+   ],
+   "label_at": [
+    700,
+    700
+   ]
+  },
+  {
+   "from": "hb",
+   "to": "obs",
+   "label": "11  heartbeat",
+   "color": "green",
+   "points": [
+    [
+     840,
+     895
+    ],
+    [
+     170,
+     895
+    ],
+    [
+     170,
+     750
+    ]
+   ],
+   "label_at": [
+    500,
+    870
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 990,
+   "text": "A command is saved (3) before Kafka is acknowledged (5): a crash never loses one; a duplicate finds its row and is ignored. Facts wait in the outbox if Kafka is down.",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 1025,
+   "text": "blue = commands / calls  \u00b7  green = facts + heartbeats going back  \u00b7  black = ledger reads/writes  \u00b7  gray = Kafka offset, pod start",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

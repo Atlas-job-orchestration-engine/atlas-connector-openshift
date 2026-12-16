@@ -1,0 +1,504 @@
+{
+ "name": "atlas-openshift-overall",
+ "title": "Atlas + OpenShift: the whole picture",
+ "width": 2240,
+ "height": 1000,
+ "nodes": [
+  {
+   "id": "user",
+   "x": 40,
+   "y": 330,
+   "w": 200,
+   "h": 110,
+   "label": "User / UI\nsubmit job",
+   "fill": "violet"
+  },
+  {
+   "id": "aframe",
+   "x": 300,
+   "y": 110,
+   "w": 660,
+   "h": 760,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "api",
+   "x": 340,
+   "y": 170,
+   "w": 260,
+   "h": 110,
+   "label": "Job API\nrun \u2192 QUEUED",
+   "fill": "blue"
+  },
+  {
+   "id": "sched",
+   "x": 670,
+   "y": 170,
+   "w": 260,
+   "h": 110,
+   "label": "ExecutionScheduler\n(2 s) + agent\nconnector",
+   "fill": "blue"
+  },
+  {
+   "id": "db",
+   "x": 400,
+   "y": 380,
+   "w": 460,
+   "h": 150,
+   "label": "Atlas PostgreSQL\nruns \u00b7 attempts\nagent outbox \u00b7 facts",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "intake",
+   "x": 340,
+   "y": 640,
+   "w": 260,
+   "h": 110,
+   "label": "Observation intake\n\u2192 run state, retry",
+   "fill": "green"
+  },
+  {
+   "id": "relay",
+   "x": 670,
+   "y": 640,
+   "w": 260,
+   "h": 110,
+   "label": "AgentOutboxRelay\n(500 ms)",
+   "fill": "blue"
+  },
+  {
+   "id": "kafka",
+   "x": 1060,
+   "y": 300,
+   "w": 300,
+   "h": 340,
+   "label": "Kafka\n\nper lane:\ncommand topic\nobserved topic",
+   "fill": "orange"
+  },
+  {
+   "id": "fa",
+   "x": 1570,
+   "y": 80,
+   "w": 630,
+   "h": 370,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "agentA",
+   "x": 1610,
+   "y": 150,
+   "w": 250,
+   "h": 110,
+   "label": "agent",
+   "fill": "blue"
+  },
+  {
+   "id": "podsA",
+   "x": 1930,
+   "y": 150,
+   "w": 230,
+   "h": 110,
+   "label": "Job pods",
+   "fill": "white"
+  },
+  {
+   "id": "ledgerA",
+   "x": 1610,
+   "y": 320,
+   "w": 250,
+   "h": 100,
+   "label": "ledger",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "fb",
+   "x": 1570,
+   "y": 500,
+   "w": 630,
+   "h": 370,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "agentB",
+   "x": 1610,
+   "y": 570,
+   "w": 250,
+   "h": 110,
+   "label": "agent",
+   "fill": "blue"
+  },
+  {
+   "id": "podsB",
+   "x": 1930,
+   "y": 570,
+   "w": 230,
+   "h": 110,
+   "label": "Job pods",
+   "fill": "white"
+  },
+  {
+   "id": "ledgerB",
+   "x": 1610,
+   "y": 740,
+   "w": 250,
+   "h": 100,
+   "label": "ledger",
+   "fill": "yellow",
+   "shape": "ellipse"
+  }
+ ],
+ "edges": [
+  {
+   "from": "user",
+   "to": "api",
+   "label": "1  submit",
+   "color": "blue",
+   "points": [
+    [
+     240,
+     360
+    ],
+    [
+     290,
+     360
+    ],
+    [
+     290,
+     225
+    ],
+    [
+     340,
+     225
+    ]
+   ],
+   "label_at": [
+    245,
+    300
+   ]
+  },
+  {
+   "from": "api",
+   "to": "db",
+   "label": "2  save run",
+   "color": "black",
+   "points": [
+    [
+     470,
+     280
+    ],
+    [
+     470,
+     395
+    ]
+   ],
+   "label_at": [
+    530,
+    335
+   ]
+  },
+  {
+   "from": "sched",
+   "to": "db",
+   "label": "3  due run \u2192\noutbox row",
+   "color": "black",
+   "both": true,
+   "points": [
+    [
+     800,
+     280
+    ],
+    [
+     800,
+     410
+    ]
+   ],
+   "label_at": [
+    870,
+    335
+   ]
+  },
+  {
+   "from": "db",
+   "to": "relay",
+   "label": "4  unsent",
+   "color": "black",
+   "points": [
+    [
+     800,
+     500
+    ],
+    [
+     800,
+     640
+    ]
+   ],
+   "label_at": [
+    855,
+    575
+   ]
+  },
+  {
+   "from": "relay",
+   "to": "kafka",
+   "label": "5  RUN /\nCANCEL",
+   "color": "blue",
+   "points": [
+    [
+     930,
+     690
+    ],
+    [
+     980,
+     690
+    ],
+    [
+     980,
+     520
+    ],
+    [
+     1060,
+     520
+    ]
+   ],
+   "label_at": [
+    1020,
+    455
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "agentA",
+   "label": "6  RUN",
+   "color": "blue",
+   "points": [
+    [
+     1360,
+     340
+    ],
+    [
+     1430,
+     340
+    ],
+    [
+     1430,
+     190
+    ],
+    [
+     1610,
+     190
+    ]
+   ],
+   "label_at": [
+    1480,
+    160
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "agentB",
+   "label": "6  RUN",
+   "color": "blue",
+   "points": [
+    [
+     1360,
+     560
+    ],
+    [
+     1430,
+     560
+    ],
+    [
+     1430,
+     600
+    ],
+    [
+     1610,
+     600
+    ]
+   ],
+   "label_at": [
+    1480,
+    530
+   ]
+  },
+  {
+   "from": "agentA",
+   "to": "podsA",
+   "label": "7  Job",
+   "color": "blue"
+  },
+  {
+   "from": "agentB",
+   "to": "podsB",
+   "label": "7  Job",
+   "color": "blue"
+  },
+  {
+   "from": "agentA",
+   "to": "ledgerA",
+   "label": "",
+   "color": "black",
+   "both": true
+  },
+  {
+   "from": "agentB",
+   "to": "ledgerB",
+   "label": "",
+   "color": "black",
+   "both": true
+  },
+  {
+   "from": "agentA",
+   "to": "kafka",
+   "label": "8  facts +\nheartbeat",
+   "color": "green",
+   "points": [
+    [
+     1610,
+     240
+    ],
+    [
+     1500,
+     240
+    ],
+    [
+     1500,
+     420
+    ],
+    [
+     1360,
+     420
+    ]
+   ],
+   "label_at": [
+    1430,
+    460
+   ]
+  },
+  {
+   "from": "agentB",
+   "to": "kafka",
+   "label": "8  facts +\nheartbeat",
+   "color": "green",
+   "points": [
+    [
+     1610,
+     650
+    ],
+    [
+     1500,
+     650
+    ],
+    [
+     1500,
+     620
+    ],
+    [
+     1360,
+     620
+    ]
+   ],
+   "label_at": [
+    1450,
+    700
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "intake",
+   "label": "9  facts",
+   "color": "green",
+   "points": [
+    [
+     1060,
+     610
+    ],
+    [
+     1020,
+     610
+    ],
+    [
+     1020,
+     820
+    ],
+    [
+     470,
+     820
+    ],
+    [
+     470,
+     750
+    ]
+   ],
+   "label_at": [
+    740,
+    795
+   ]
+  },
+  {
+   "from": "intake",
+   "to": "db",
+   "label": "10  new state",
+   "color": "black",
+   "points": [
+    [
+     540,
+     640
+    ],
+    [
+     540,
+     515
+    ]
+   ],
+   "label_at": [
+    600,
+    580
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 320,
+   "y": 125,
+   "text": "Atlas (atlas-backend coordinator)",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 1590,
+   "y": 95,
+   "text": "OpenShift cluster A \u00b7 namespace doomdr-dev",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 1590,
+   "y": 515,
+   "text": "OpenShift cluster B \u00b7 namespace doomeddr-dev",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 905,
+   "text": "Verified: Kafka \u2192 agents \u2192 Job pods \u2192 facts in both namespaces (Mock Atlas in place of Atlas). Atlas side (1-5, 9-10) verified with the Docker agent; Atlas + OpenShift agents together: not yet.",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 945,
+   "text": "blue = commands  \u00b7  green = facts + heartbeats  \u00b7  black = database  \u00b7  Atlas holds no cluster credentials; agents only connect out",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}
