@@ -19,7 +19,7 @@ cluster: the agent only connects out (Kafka, its ledger database, the Kubernetes
 | **2. Connector: the platform call** | [`adapter`](adapter) (`OpenShiftJobAdapter`, `JobSpecFactory`) | Creates a hardened Kubernetes Job named `atlas-<sha256(tenant:jobRun:attempt)[0:24]>`. A redelivered command gets 409 and the agent adopts its own Job. Non-root, read-only root filesystem, all capabilities dropped, requests = limits, no service-account token, deadline, image from the catalog only |
 | **3. Observation: facts back** | [`adapter`](adapter) (`JobStatusMapper`, `observe`) + worker-runtime outbox + `WorkerHeartbeat` | Every ~2 s the agent reads Job + Pod status and maps it to `SUBMITTED → RUNNING → SUCCEEDED / FAILED / TIMED_OUT / CANCELLED` (or `UNKNOWN`). Each fact carries a sequence number and `KUBERNETES_API` evidence (`job/<ns>/<name> exit=7`). Facts go through the agent's outbox to the observed topic, so a Kafka outage delays them but loses none. A heartbeat every 15 s reports health and attempts by state |
 
-**Complete guide (everything in one place):** [docs/HANDBOOK.md](docs/HANDBOOK.md) · **How it works, with diagrams:** [docs/FLOW.md](docs/FLOW.md) · **What changed from the previous layout:** [CHANGES.md](CHANGES.md)
+**Complete guide (everything in one place):** [docs/HANDBOOK.md](docs/HANDBOOK.md) ([PDF](docs/atlas-openshift-connector-handbook.pdf)) · **How it works, with diagrams:** [docs/FLOW.md](docs/FLOW.md) · **What changed from the previous layout:** [CHANGES.md](CHANGES.md)
 
 Contract: [`platform/contracts`](platform/contracts) (`execution-requested`, `execution-control-requested`,
 `execution-observed` v1 JSON Schemas). Topic and identity rules: [docs/route-inventory.md](docs/route-inventory.md).
