@@ -1,0 +1,51 @@
+# The agent's ledger (inbox, attempt intent, outbox). sclorg PostgreSQL runs under OpenShift's arbitrary UID.
+# Storage is an emptyDir: fine for this test namespace; use a managed database / PVC for real use.
+# Secret atlas-agent-ledger (url, username, password) is created by scripts/openshift.sh with a random password.
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-agent-ledger
+spec:
+  selector: {app: atlas-agent-ledger}
+  ports: [{name: postgres, port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-agent-ledger
+  labels: {app: atlas-agent-ledger}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: atlas-agent-ledger}
+  template:
+    metadata:
+      labels: {app: atlas-agent-ledger}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: quay.io/sclorg/postgresql-16-c9s
+          env:
+            - {name: POSTGRESQL_DATABASE, value: atlas_agent}
+            - name: POSTGRESQL_USER
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: username}}
+            - name: POSTGRESQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: atlas-agent-ledger, key: password}}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: ["pg_isready", "-q", "-h", "127.0.0.1"]}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/pgsql/data}
+      volumes:
+        - {name: data, emptyDir: {}}

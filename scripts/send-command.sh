@@ -23,6 +23,6 @@ else
   deadline=$(date -u -d '+5 minutes' +%Y-%m-%dT%H:%M:%SZ)
   body="{$(common "$run" "$attempt"),\"eventId\":\"$(uuid)\",\"eventType\":\"EXECUTION_REQUESTED\",\"attemptNumber\":1,\"jobDefinitionVersion\":1,\"idempotencyKey\":\"$TENANT:$run:1\",\"effectivePriority\":\"STANDARD\",\"submissionDeadlineAt\":\"$deadline\",\"parameters\":$params}"
 fi
-printf '%s:%s|%s\n' "$TENANT" "$run" "$body" | docker exec -i "$KAFKA" /opt/kafka/bin/kafka-console-producer.sh \
+printf '%s:%s|%s\n' "$TENANT" "$run" "$body" | ${KAFKA_EXEC:-docker exec -i "$KAFKA"} /opt/kafka/bin/kafka-console-producer.sh \
   --bootstrap-server localhost:9092 --topic "$TOPIC" --property parse.key=true --property 'key.separator=|' 2>/dev/null
 echo "sent to $TOPIC  jobRunId=$run  attemptId=$attempt"

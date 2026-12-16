@@ -139,7 +139,19 @@ flowchart LR
     linkStyle 5,6 stroke:#2f9e44
 ```
 
-## 4. In production
+## 4. On a real OpenShift namespace (verified)
+
+`scripts/openshift.sh deploy <ns>` puts **Kafka, the ledger and the agent inside the namespace**. All images are built
+or imported into the namespace's internal registry. `scripts/openshift.sh test <ns>` plays Atlas from your machine
+through `oc port-forward` to Kafka. The flow is the same as in section 1, with the agent pod in the cluster.
+
+The run on 16 Dec 2026 used `doomdr-dev` (cluster rm3) and `doomeddr-dev` (cluster rm2):
+- 7 of 7 jobs per namespace gave the expected outcome;
+- OpenShift admitted the job pods and the agent pod under `restricted-v2`, with a UID from the namespace range.
+
+See the [evidence](evidence/openshift-sandbox-2026-12-16.md).
+
+## 5. In production
 
 The same agent jar runs as a Deployment inside the namespace it serves (`deploy/`).
 - It uses a namespaced Role and a ledger Secret.

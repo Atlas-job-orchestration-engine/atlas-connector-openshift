@@ -1,0 +1,75 @@
+# Single-node Kafka (KRaft) standing in for Atlas's Kafka. Two client listeners:
+#   INTERNAL atlas-kafka:9092   for the agent in this namespace
+#   HOST     127.0.0.1:__PORT__ for clients on your machine through `oc port-forward deploy/atlas-kafka __PORT__`
+# Started without the image's entrypoint so it runs under OpenShift's arbitrary UID (writes only to emptyDirs).
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-kafka
+spec:
+  selector: {app: atlas-kafka}
+  publishNotReadyAddresses: true
+  ports: [{name: kafka, port: 9092}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-kafka
+  labels: {app: atlas-kafka}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: atlas-kafka}
+  template:
+    metadata:
+      labels: {app: atlas-kafka}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kafka
+          image: docker.io/apache/kafka:3.9.2
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              cat > /tmp/server.properties <<PROPS
+              process.roles=broker,controller
+              node.id=1
+              controller.quorum.voters=1@localhost:9093
+              listeners=INTERNAL://:9092,CONTROLLER://:9093,HOST://:__PORT__
+              advertised.listeners=INTERNAL://atlas-kafka:9092,HOST://127.0.0.1:__PORT__
+              listener.security.protocol.map=INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+              controller.listener.names=CONTROLLER
+              inter.broker.listener.name=INTERNAL
+              log.dirs=/var/kafka/data
+              offsets.topic.replication.factor=1
+              transaction.state.log.replication.factor=1
+              transaction.state.log.min.isr=1
+              group.initial.rebalance.delay.ms=0
+              auto.create.topics.enable=false
+              PROPS
+              /opt/kafka/bin/kafka-storage.sh format -t "$(/opt/kafka/bin/kafka-storage.sh random-uuid)" -c /tmp/server.properties
+              exec /opt/kafka/bin/kafka-server-start.sh /tmp/server.properties
+          env:
+            - {name: LOG_DIR, value: /tmp/kafka-logs}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms384m -Xmx384m"}
+          ports: [{containerPort: 9092}, {containerPort: __PORT__}]
+          readinessProbe:
+            tcpSocket: {port: 9092}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 200m, memory: 640Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: data, mountPath: /var/kafka/data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: data, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}

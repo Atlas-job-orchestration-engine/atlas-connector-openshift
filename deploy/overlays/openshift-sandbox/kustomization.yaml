@@ -1,0 +1,46 @@
+# A self-contained, real OpenShift namespace (e.g. Red Hat Developer Sandbox): the agent plus, in the same
+# namespace, the two things Atlas would normally provide: a Kafka broker and the agent's ledger PostgreSQL.
+# Every image is built or imported into the namespace's internal registry (no external registry needed).
+# Rendered by scripts/openshift.sh, which replaces __NS__ (namespace = lane) and __PORT__ (Kafka port
+# advertised for `oc port-forward`, so Atlas / the smoke test on your machine can reach the broker).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: __NS__
+resources:
+  - ../../base
+  - kafka.yaml
+  - ledger.yaml
+  - network-policy.yaml
+images:
+  - name: atlas-openshift-agent
+    newName: image-registry.openshift-image-registry.svc:5000/__NS__/atlas-openshift-agent
+    newTag: latest
+configMapGenerator:
+  - name: atlas-agent-config
+    literals:
+      - ATLAS_LANE=__NS__
+      - ATLAS_TENANTS=local,atlas
+      - ATLAS_KAFKA_BOOTSTRAP_SERVERS=atlas-kafka:9092
+      - ATLAS_DEFINITIONS_FILE=/config/catalog/container-jobs.yaml,/config/catalog/smoke-tests.yaml
+      - ATLAS_HEARTBEAT_MS=5000
+      - ATLAS_IMAGE_PULL_GRACE_SECONDS=60
+patches:
+  - target: {kind: Deployment, name: atlas-openshift-agent}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: {name: catalog, mountPath: /config/catalog, readOnly: true}
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value: {name: catalog, configMap: {name: atlas-job-catalog}}
+      - op: add
+        path: /spec/template/spec/initContainers
+        value:
+          - name: wait-for-ledger-and-kafka
+            image: quay.io/sclorg/postgresql-16-c9s
+            command: ["bash", "-c", "until pg_isready -q -h atlas-agent-ledger -p 5432 && (exec 3<>/dev/tcp/atlas-kafka/9092) 2>/dev/null; do sleep 2; done"]
+            securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+            resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 64Mi}}

@@ -48,7 +48,20 @@ With B, the job images must be pullable by the cluster. On kind, load them into 
 (`apps/build.sh`, then `docker save … | docker exec -i <node> ctr -n k8s.io images import -`; see
 [docs/VERIFY.md](docs/VERIFY.md)). On OpenShift, publish them (below).
 
-## Deploy to OpenShift
+## Run it on a real OpenShift namespace (no external registry, no external Kafka)
+
+```bash
+oc login --token=… --server=…                       # once per cluster; contexts are found by namespace
+scripts/openshift.sh deploy <namespace> [port]      # builds images in-cluster; Kafka + ledger + agent in the namespace
+scripts/openshift.sh test <namespace>               # Mock Atlas on your machine via oc port-forward: 7 jobs, refusals, cancel
+scripts/openshift.sh watch <namespace>              # live facts + heartbeats
+scripts/openshift.sh send <namespace> hello WHO=me  # one command by hand
+scripts/openshift.sh down <namespace>
+```
+Overlay: [`deploy/overlays/openshift-sandbox`](deploy/overlays/openshift-sandbox). Verified on Red Hat Developer
+Sandbox, namespaces `doomdr-dev` and `doomeddr-dev` ([evidence](docs/evidence/openshift-sandbox-2026-12-16.md)).
+
+## Deploy to OpenShift (production)
 
 ```bash
 REGISTRY=ghcr.io/atlas-job-orchestration-engine scripts/publish-images.sh   # agent + job images, pinned by digest
@@ -73,21 +86,26 @@ definition says `network: true`). `deploy/overlays/local-kind`: the same, in a k
 | `apps/` | Source of the 3 example app images |
 | `integration-tests/` | `OpenShiftAgentSimulatorSmokeTest` (no cluster), `OpenShiftAgentSmokeTest` (real cluster) |
 | `local/` | Local Kafka + topics + ledger (`compose.yaml`; `compose.kind.yaml` joins kind's network) |
-| `deploy/` | Kustomize base + overlays `production`, `local-kind` |
-| `scripts/` | `local.sh`, `send-command.sh`, `watch-observations.sh`, `publish-images.sh` |
+| `deploy/` | Kustomize base + overlays `production`, `local-kind`, `openshift-sandbox` |
+| `scripts/` | `local.sh` (local Kafka), `openshift.sh` (real OpenShift namespace), `send-command.sh`, `watch-observations.sh`, `publish-images.sh` |
 | `docs/` | [VERIFY](docs/VERIFY.md), [ADR 0001](docs/adr/0001-agent-per-namespace.md), [route inventory](docs/route-inventory.md), [runbook](docs/runbooks/README.md), [evidence](docs/evidence/README.md) ([latest local run](docs/evidence/local-kafka-2026-12-15.md)), diagrams, [explainer PDF](docs/atlas-openshift-agent.pdf) |
 
 ## Status
 
+- **Verified on real OpenShift (16 Dec 2026):**
+  - Red Hat Developer Sandbox, namespaces `doomdr-dev` (cluster rm3) and `doomeddr-dev` (cluster rm2).
+  - The agent runs inside each namespace under `restricted-v2` with an assigned UID.
+  - In both namespaces, all 7 container jobs gave the expected outcome; the 3 refusals were each answered once;
+    cancel deleted the Job; the heartbeat reported OK.
+  - Every fact went through Kafka on the observed topic. See [evidence](docs/evidence/openshift-sandbox-2026-12-16.md).
 - **Verified locally (15 Dec 2026):**
   - `mvn verify`: 23 tests pass.
   - Simulator scenarios over local Kafka: 5 of 5.
-  - Agent on this machine against a kind cluster (Kubernetes 1.35) through local Kafka: all 7 container
-    jobs with the expected outcomes, 3 refusals each answered once, cancel, heartbeat OK.
+  - kind cluster through local Kafka: same 7 jobs.
 - **Not yet:**
-  - A real OpenShift cluster (the `restricted-v2` SCC and NetworkPolicy enforcement must be checked there;
-    kind does not enforce NetworkPolicy).
-  - Images published to ghcr.io.
-  - Kafka SASL_SSL against a company cluster.
-- The PDF and diagrams were drawn when this connector lived in the `new_atlas` workspace; their file paths
+  - One shared Atlas Kafka with SASL_SSL reached by several clusters (each sandbox namespace runs its own broker).
+  - NetworkPolicy enforcement checked with a job that tries a forbidden connection.
+  - Images published to ghcr.io (the sandbox run uses each namespace's internal registry).
+  - The real Atlas coordinator in place of the Mock Atlas.
+- The PDF and older diagrams were drawn when this connector lived in the `new_atlas` workspace; their file paths
   refer to that layout.
