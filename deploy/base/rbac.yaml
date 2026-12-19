@@ -1,4 +1,4 @@
-# Least privilege: the agent may manage Jobs and read their pods and logs in ITS namespace only.
+# Least privilege: the agent may manage Jobs and read their pods, logs and events in ITS namespace only.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -18,6 +18,10 @@ rules:
   - apiGroups: [""]
     resources: ["pods/log"]
     verbs: ["get"]
+  # Read-only: a Job's FailedCreate events say why its pod was refused (SCC, PodSecurity, quota).
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

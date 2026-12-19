@@ -1,21 +1,38 @@
 # One agent per namespace ("lane"). Settings: ConfigMap atlas-agent-config (made by the overlay);
 # secrets: atlas-agent-ledger (url, username, password) and, for secured Kafka, atlas-agent-kafka
 # (sasl-jaas-config). No UID is pinned: OpenShift assigns one from the namespace's range.
+# Two replicas share the ledger and the consumer group: claims are fenced and leased, so either replica can
+# take over any attempt, and a rolling update never stops the lane (audit F-07).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: atlas-openshift-agent
   labels: {app: atlas-openshift-agent}
 spec:
-  replicas: 1
-  strategy: {type: Recreate}
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   selector:
     matchLabels: {app: atlas-openshift-agent}
   template:
     metadata:
       labels: {app: atlas-openshift-agent}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /actuator/prometheus
     spec:
       serviceAccountName: atlas-openshift-agent
+      # The engine finishes the batch in hand on SIGTERM (Spring shutdown phase 30 s).
+      terminationGracePeriodSeconds: 45
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: atlas-openshift-agent}}
       securityContext:
         runAsNonRoot: true
         seccompProfile: {type: RuntimeDefault}
@@ -53,3 +70,13 @@ spec:
             - {name: tmp, mountPath: /tmp}
       volumes:
         - {name: tmp, emptyDir: {}}
+---
+# Voluntary disruptions (node drain, cluster upgrade) keep at least one agent running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: atlas-openshift-agent
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: atlas-openshift-agent}

@@ -52,7 +52,8 @@ public class OpenShiftAgent {
             String definitionsFile,
             String imageRegistry,
             boolean requireDigest,
-            Long jobRunAsUser) {
+            Long jobRunAsUser,
+            Integer jobTtlSeconds) {
         /**
          * The shared catalog files (comma-separated), read as plain YAML, never as Spring configuration:
          * shell text like ${CODE:-3} must reach the container verbatim.
@@ -68,7 +69,8 @@ public class OpenShiftAgent {
                     namespace,
                     tenants,
                     applications,
-                    jobRunAsUser);
+                    jobRunAsUser,
+                    jobTtlSeconds);
         }
     }
 

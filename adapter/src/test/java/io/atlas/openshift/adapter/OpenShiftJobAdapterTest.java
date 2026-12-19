@@ -13,6 +13,8 @@ import io.atlas.platform.contracts.NativeObservationAdapter.Status;
 import io.atlas.platform.contracts.WorkerRoute;
 import io.fabric8.kubernetes.api.model.ContainerStateBuilder;
 import io.fabric8.kubernetes.api.model.ContainerStatusBuilder;
+import io.fabric8.kubernetes.api.model.EventBuilder;
+import io.fabric8.kubernetes.api.model.EventListBuilder;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.PodBuilder;
 import io.fabric8.kubernetes.api.model.batch.v1.Job;
@@ -20,6 +22,7 @@ import io.fabric8.kubernetes.api.model.batch.v1.JobConditionBuilder;
 import io.fabric8.kubernetes.api.model.batch.v1.JobStatusBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.server.mock.EnableKubernetesMockClient;
+import io.fabric8.kubernetes.client.server.mock.KubernetesMockServer;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
@@ -63,6 +66,7 @@ class OpenShiftJobAdapterTest {
                     true)));
 
     KubernetesClient client;
+    KubernetesMockServer server;
     Instant now = Instant.now(); // the mock server stamps creationTimestamp with the wall clock
     OpenShiftJobAdapter adapter;
 
@@ -120,6 +124,12 @@ class OpenShiftJobAdapterTest {
         assertEquals(
                 List.of("ALL"), container.getSecurityContext().getCapabilities().getDrop());
         assertEquals("none", spec.getTemplate().getMetadata().getLabels().get(OpenShiftNaming.NETWORK));
+        assertEquals(OpenShiftTarget.DEFAULT_JOB_TTL_SECONDS, spec.getTtlSecondsAfterFinished());
+        var resources = container.getResources();
+        assertEquals(resources.getRequests(), resources.getLimits());
+        assertEquals("256Mi", resources.getLimits().get("ephemeral-storage").toString());
+        assertEquals(
+                "64Mi", pod.getVolumes().getFirst().getEmptyDir().getSizeLimit().toString());
         assertEquals(
                 Map.of("GREETING", "hi", "WHO", "atlas"),
                 container.getEnv().stream()
@@ -145,6 +155,59 @@ class OpenShiftJobAdapterTest {
         var result = adapter.submit(decode(impostor));
         assertEquals(Disposition.REJECTED, result.disposition());
         assertTrue(result.evidenceRef().startsWith("NAME_COLLISION"));
+    }
+
+    @Test
+    void lookupFindsOnlyThisAttemptsJobAndNeverCreatesOne() throws IOException {
+        var command = command("hello", Map.of());
+        assertTrue(adapter.lookup(command).isEmpty(), "not there yet");
+        assertTrue(client.batch().v1().jobs().inNamespace(NS).list().getItems().isEmpty(), "lookup created nothing");
+
+        adapter.submit(command);
+        var found = adapter.lookup(command).orElseThrow();
+        assertEquals(Disposition.ACKNOWLEDGED, found.disposition());
+        assertTrue(found.evidenceRef().endsWith("found by lookup"));
+        assertEquals(adapter.submit(command).nativeId(), found.nativeId(), "same identity as the create");
+
+        var impostor = request("hello", Map.of());
+        impostor.put("attemptId", command.attemptId())
+                .put("jobRunId", command.jobRunId())
+                .put("idempotencyKey", "different-key");
+        var other = adapter.lookup(decode(impostor)).orElseThrow();
+        assertEquals(Disposition.REJECTED, other.disposition());
+        assertTrue(other.evidenceRef().startsWith("NAME_COLLISION"));
+    }
+
+    @Test
+    void lookupIsUncertainWhenTheApiFails() throws IOException {
+        var command = command("hello", Map.of());
+        server.expect()
+                .get()
+                .withPath("/apis/batch/v1/namespaces/" + NS + "/jobs/" + OpenShiftNaming.jobName(command))
+                .andReturn(503, "unavailable")
+                .always();
+        var result = adapter.lookup(command).orElseThrow();
+        assertEquals(Disposition.UNCERTAIN, result.disposition());
+        assertTrue(result.evidenceRef().startsWith("LOOKUP_FAILED"));
+        assertFalse(result.lookupUnsupported());
+    }
+
+    @Test
+    void finishedJobsOutliveAnAgentOutageByTheConfiguredTtl() throws IOException {
+        var dayLong = new OpenShiftTarget("kind-atlas-agents", 1, NS, Set.of("local"), Set.of(), null, 2 * 86_400);
+        var job = JobSpecFactory.build(
+                command("hello", Map.of()), CATALOG.find("hello").orElseThrow(), dayLong);
+        assertEquals(2 * 86_400, job.getSpec().getTtlSecondsAfterFinished());
+        assertNull(job.getSpec().getTemplate().getSpec().getSecurityContext().getRunAsUser()); // OpenShift assigns it
+        assertThrows(
+                IllegalArgumentException.class, // would lose outcomes
+                () -> new OpenShiftTarget("t", 1, NS, Set.of("local"), Set.of(), null, 60));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new OpenShiftTarget("t", 1, NS, Set.of("local"), Set.of(), null, 30 * 86_400));
+        assertThrows(
+                IllegalArgumentException.class, // root
+                () -> new OpenShiftTarget("t", 1, NS, Set.of("local"), Set.of(), 0L, null));
     }
 
     // ------------------------------------------------------------------ observe
@@ -228,6 +291,135 @@ class OpenShiftJobAdapterTest {
                 later.observe(backoff, backoffId, "SUBMITTED", false).status());
     }
 
+    /** SCC / PodSecurity / LimitRange refusals never produce a pod: fail now, not at the deadline. */
+    @Test
+    void aRefusedPodFailsAtOnceWithTheReasonAndFreesTheSlot() throws IOException {
+        var command = command("hello", Map.of());
+        String id = adapter.submit(command).nativeId();
+        addFailedCreate(
+                command,
+                "Error creating: pods \"x\" is forbidden: unable to validate against any security"
+                        + " context constraint: [spec.containers[0].securityContext.runAsUser: Invalid value: 65534]");
+        var result = observe(command, id, false);
+        assertEquals(Status.FAILED, result.status());
+        assertEquals("Failed/PodForbidden", result.nativeStatus());
+        assertTrue(result.evidenceRef().contains("security context constraint"), result.evidenceRef());
+        assertNull(client.batch()
+                .v1()
+                .jobs()
+                .inNamespace(NS)
+                .withName(OpenShiftNaming.jobName(command))
+                .get());
+    }
+
+    @Test
+    void anAdmissionWebhookDenialFailsAtOnce() throws IOException {
+        var command = command("hello", Map.of());
+        String id = adapter.submit(command).nativeId();
+        addFailedCreate(
+                command,
+                "Error creating: admission webhook \"policy.example.com\" denied the request:"
+                        + " images must come from the approved registry");
+        var result = observe(command, id, false);
+        assertEquals(Status.FAILED, result.status());
+        assertTrue(result.evidenceRef().contains("approved registry"), result.evidenceRef());
+    }
+
+    /** Quota frees up on its own: keep waiting (the deadline still bounds it), but say why. */
+    @Test
+    void aPodWaitingForQuotaKeepsWaitingAndSaysWhy() throws IOException {
+        var command = command("hello", Map.of());
+        String id = adapter.submit(command).nativeId();
+        addFailedCreate(
+                command,
+                "Error creating: pods \"x\" is forbidden: exceeded quota: compute,"
+                        + " requested: limits.cpu=500m, used: limits.cpu=2, limited: limits.cpu=2");
+        var waiting = observe(command, id, false);
+        assertEquals(Status.NO_CHANGE, waiting.status());
+        assertTrue(waiting.evidenceRef().contains("waiting for quota"), waiting.evidenceRef());
+
+        setConditions(command, "Failed", "DeadlineExceeded");
+        var timedOut = observe(command, id, false);
+        assertEquals(Status.TIMED_OUT, timedOut.status());
+        assertTrue(timedOut.evidenceRef().contains("pod never created: "), timedOut.evidenceRef());
+    }
+
+    @Test
+    void eventsOfAnotherJobOrAnEarlierJobOfTheSameNameAreIgnored() throws IOException {
+        var command = command("hello", Map.of());
+        String id = adapter.submit(command).nativeId();
+        String name = OpenShiftNaming.jobName(command);
+        serveEvents(
+                name,
+                new EventBuilder()
+                        .withNewMetadata()
+                        .withName("stale")
+                        .withNamespace(NS)
+                        .endMetadata()
+                        .withNewInvolvedObject()
+                        .withKind("Job")
+                        .withName(name)
+                        .withNamespace(NS)
+                        .withUid("uid-of-a-deleted-job")
+                        .endInvolvedObject()
+                        .withReason("FailedCreate")
+                        .withMessage("pods is forbidden: whatever")
+                        .build(),
+                new EventBuilder()
+                        .withNewMetadata()
+                        .withName("pod-event")
+                        .withNamespace(NS)
+                        .endMetadata()
+                        .withNewInvolvedObject()
+                        .withKind("Pod")
+                        .withName(name)
+                        .withNamespace(NS)
+                        .endInvolvedObject()
+                        .withReason("FailedCreate")
+                        .withMessage("pods is forbidden: whatever")
+                        .build());
+        assertEquals(Status.NO_CHANGE, observe(command, id, false).status());
+    }
+
+    @Test
+    void evictionAndOomAreNamedInTheEvidence() throws IOException {
+        var oom = command("hello", Map.of());
+        String oomId = adapter.submit(oom).nativeId();
+        addPod(
+                oom,
+                new ContainerStateBuilder()
+                        .withNewTerminated()
+                        .withExitCode(137)
+                        .withReason("OOMKilled")
+                        .endTerminated()
+                        .build());
+        setConditions(oom, "Failed", "BackoffLimitExceeded");
+        assertTrue(observe(oom, oomId, false).evidenceRef().contains("exit=137 terminated=OOMKilled"));
+
+        var evicted = command("hello", Map.of());
+        String evictedId = adapter.submit(evicted).nativeId();
+        String job = OpenShiftNaming.jobName(evicted);
+        client.pods()
+                .inNamespace(NS)
+                .resource(new PodBuilder()
+                        .withNewMetadata()
+                        .withName(job + "-evict")
+                        .withNamespace(NS)
+                        .addToLabels("batch.kubernetes.io/job-name", job)
+                        .endMetadata()
+                        .withNewStatus()
+                        .withPhase("Failed")
+                        .withReason("Evicted")
+                        .withMessage("Pod ephemeral local storage usage exceeds the total limit of containers 256Mi.")
+                        .endStatus()
+                        .build())
+                .create();
+        setConditions(evicted, "Failed", "BackoffLimitExceeded");
+        var result = observe(evicted, evictedId, false);
+        assertEquals(Status.FAILED, result.status());
+        assertTrue(result.evidenceRef().contains("pod-reason=Evicted"), result.evidenceRef());
+    }
+
     @Test
     void cancelDeletesARunningJobButNeverOverridesAFinishedOne() throws IOException {
         var running = command("hello", Map.of());
@@ -297,6 +489,45 @@ class OpenShiftJobAdapterTest {
                 .endStatus()
                 .build();
         client.pods().inNamespace(NS).resource(pod).createOr(existing -> existing.update());
+    }
+
+    private void addFailedCreate(ExecutionCommand command, String message) {
+        Job job = client.batch()
+                .v1()
+                .jobs()
+                .inNamespace(NS)
+                .withName(OpenShiftNaming.jobName(command))
+                .get();
+        serveEvents(
+                job.getMetadata().getName(),
+                new EventBuilder()
+                        .withNewMetadata()
+                        .withName(job.getMetadata().getName() + ".failedcreate")
+                        .withNamespace(NS)
+                        .endMetadata()
+                        .withNewInvolvedObject()
+                        .withKind("Job")
+                        .withName(job.getMetadata().getName())
+                        .withNamespace(NS)
+                        .withUid(job.getMetadata().getUid())
+                        .endInvolvedObject()
+                        .withReason("FailedCreate")
+                        .withType("Warning")
+                        .withMessage(message)
+                        .withLastTimestamp(Instant.now().toString())
+                        .build());
+    }
+
+    /**
+     * The CRUD mock indexes only metadata fields, so it cannot answer the {@code involvedObject.name} field
+     * selector the real API server supports: answer exactly that query (which also pins the selector used).
+     */
+    private void serveEvents(String jobName, io.fabric8.kubernetes.api.model.Event... events) {
+        server.expect()
+                .get()
+                .withPath("/api/v1/namespaces/" + NS + "/events?fieldSelector=involvedObject.name%3D" + jobName)
+                .andReturn(200, new EventListBuilder().withItems(events).build())
+                .always();
     }
 
     private void setConditions(ExecutionCommand command, String type, String reason) {

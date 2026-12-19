@@ -11,7 +11,19 @@ class AgentCatalogTest {
 
     private static OpenShiftAgent.AgentProperties properties(String files, String registry, boolean digest, Long uid) {
         return new OpenShiftAgent.AgentProperties(
-                "team-a", "team-a", null, null, Set.of("atlas"), Set.of(), null, null, files, registry, digest, uid);
+                "team-a",
+                "team-a",
+                null,
+                null,
+                Set.of("atlas"),
+                Set.of(),
+                null,
+                null,
+                files,
+                registry,
+                digest,
+                uid,
+                null);
     }
 
     /** The shared catalog loads as baked into the image, and shell text such as ${CODE:-3} stays verbatim. */

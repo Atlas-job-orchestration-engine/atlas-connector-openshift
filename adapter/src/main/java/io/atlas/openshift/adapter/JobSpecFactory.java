@@ -14,11 +14,18 @@ import java.util.Map;
 /**
  * Builds the Kubernetes Job for one attempt from its registered definition. Hardened by default:
  * non-root, no privilege escalation, all capabilities dropped, read-only root filesystem with a
- * writable /tmp, no service-account token, requests = limits, no native retries (Atlas owns
- * retries: backoffLimit 0), a deadline, and a TTL as a clean-up backstop.
+ * writable /tmp, no service-account token, requests = limits (cpu, memory and ephemeral storage),
+ * no native retries (Atlas owns retries: backoffLimit 0), a deadline, and a TTL as a clean-up backstop.
  */
 public final class JobSpecFactory {
-    static final int TTL_AFTER_FINISHED_SECONDS = 3600;
+    /** Size of the writable /tmp emptyDir. */
+    static final String TMP_SIZE = "64Mi";
+    /**
+     * Ephemeral storage for the whole pod: /tmp, the container's writable layer (tiny: the root filesystem
+     * is read-only) and its logs (kubelet rotates them at ~50Mi by default). Bounded so one job cannot fill
+     * a node's disk and get other pods evicted; a job that exceeds it is evicted, reported as such.
+     */
+    static final String EPHEMERAL_STORAGE = "256Mi";
 
     private JobSpecFactory() {}
 
@@ -26,8 +33,10 @@ public final class JobSpecFactory {
         List<EnvVar> vars = new ArrayList<>();
         CatalogAdmission.environment(command, definition).forEach((k, v) -> vars.add(new EnvVar(k, v, null)));
 
-        Map<String, Quantity> resources =
-                Map.of("cpu", new Quantity(definition.cpu()), "memory", new Quantity(definition.memory()));
+        Map<String, Quantity> resources = Map.of(
+                "cpu", new Quantity(definition.cpu()),
+                "memory", new Quantity(definition.memory()),
+                "ephemeral-storage", new Quantity(EPHEMERAL_STORAGE));
         String hash = OpenShiftNaming.attemptHash(command);
         // spotless:off  (the indentation mirrors the YAML nesting; a formatter would flatten it)
         return new JobBuilder()
@@ -46,7 +55,7 @@ public final class JobSpecFactory {
                 .withNewSpec()
                     .withBackoffLimit(0)
                     .withActiveDeadlineSeconds((long) definition.deadlineSeconds())
-                    .withTtlSecondsAfterFinished(TTL_AFTER_FINISHED_SECONDS)
+                    .withTtlSecondsAfterFinished(target.jobTtlSeconds())
                     .withNewTemplate()
                         .withNewMetadata()
                             .addToLabels(OpenShiftNaming.MANAGED_BY, OpenShiftNaming.AGENT)
@@ -77,7 +86,10 @@ public final class JobSpecFactory {
                                 .endSecurityContext()
                                 .addNewVolumeMount().withName("tmp").withMountPath("/tmp").endVolumeMount()
                             .endContainer()
-                            .addNewVolume().withName("tmp").withNewEmptyDir().withSizeLimit(new Quantity("64Mi")).endEmptyDir().endVolume()
+                            .addNewVolume()
+                                .withName("tmp")
+                                .withNewEmptyDir().withSizeLimit(new Quantity(TMP_SIZE)).endEmptyDir()
+                            .endVolume()
                         .endSpec()
                     .endTemplate()
                 .endSpec()

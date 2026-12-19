@@ -14,14 +14,17 @@ public final class SimulatedProvider implements NativeExecutionAdapter, NativeOb
 
     @Override
     public void admit(ExecutionCommand command) {
-        if (!"local".equals(command.tenantId()) || !"mock-atlas".equals(command.applicationId())
-                || !"simulator".equals(command.targetRef()) || command.targetVersion() != 1) {
+        if (!"local".equals(command.tenantId())
+                || !"mock-atlas".equals(command.applicationId())
+                || !"simulator".equals(command.targetRef())
+                || command.targetVersion() != 1) {
             throw new IllegalArgumentException("UNKNOWN_SIMULATOR_TARGET");
         }
         if (command.requestsExecution()) {
             JsonNode scenario = command.parameters().path("scenario");
             if (command.parameters().size() > (scenario.isMissingNode() ? 0 : 1)
-                    || (!scenario.isMissingNode() && (!scenario.isTextual() || !SCENARIOS.contains(scenario.asText())))) {
+                    || (!scenario.isMissingNode()
+                            && (!scenario.isTextual() || !SCENARIOS.contains(scenario.asText())))) {
                 throw new IllegalArgumentException("INVALID_SIMULATOR_PARAMETERS");
             }
         }
@@ -43,9 +46,27 @@ public final class SimulatedProvider implements NativeExecutionAdapter, NativeOb
             case "reject" -> new Submission(Disposition.REJECTED, null, null, "SIMULATED_REJECTION");
             case "uncertain" -> new Submission(Disposition.UNCERTAIN, null, null, "SIMULATED_LOST_RESPONSE");
             default -> {
-                String nativeId = "sim-" + ContractJson.digest(command.route().workerId() + ":" + command.key()
-                        + ":" + command.attemptId());
+                String nativeId = "sim-"
+                        + ContractJson.digest(
+                                command.route().workerId() + ":" + command.key() + ":" + command.attemptId());
                 yield new Submission(Disposition.ACKNOWLEDGED, nativeId, "SUBMITTED", nativeId);
+            }
+        };
+    }
+
+    /** The simulator's submissions always land, except "reject" (never created) and "uncertain" (cannot tell). */
+    @Override
+    public java.util.Optional<Submission> lookup(ExecutionCommand command) {
+        return switch (scenario(command)) {
+            case "uncertain" -> NativeExecutionAdapter.super.lookup(command);
+            case "reject" -> java.util.Optional.empty();
+            default -> {
+                Submission found = submit(command);
+                yield java.util.Optional.of(new Submission(
+                        found.disposition(),
+                        found.nativeId(),
+                        found.nativeStatus(),
+                        found.evidenceRef() + " found by lookup"));
             }
         };
     }

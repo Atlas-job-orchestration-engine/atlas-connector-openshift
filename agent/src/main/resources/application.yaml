@@ -5,8 +5,17 @@
 spring:
   application.name: openshift-agent
   task.scheduling.pool.size: 3
+  lifecycle.timeout-per-shutdown-phase: 30s
+  datasource:
+    hikari:
+      maximum-pool-size: ${ATLAS_DB_POOL_SIZE:20}
+      connection-timeout: 5000
+      # audit F-08: a hung query or lock fails fast instead of silently stalling a loop
+      connection-init-sql: "SET statement_timeout = '15s'; SET lock_timeout = '5s'; SET idle_in_transaction_session_timeout = '60s'"
   kafka:
     bootstrap-servers: ${ATLAS_KAFKA_BOOTSTRAP_SERVERS}
+    listener:
+      concurrency: ${ATLAS_LISTENER_CONCURRENCY:3}
     consumer:
       group-id: ${ATLAS_KAFKA_GROUP_ID:atlas-worker-openshift-${atlas.openshift.lane}-v1}
       enable-auto-commit: false
@@ -37,14 +46,30 @@ atlas:
     image-registry: ${ATLAS_IMAGE_REGISTRY:}
     require-digest: ${ATLAS_REQUIRE_DIGEST:false}
     job-run-as-user: ${ATLAS_JOB_RUN_AS_USER:}
+    # Seconds a finished Job stays readable (default 86400): the longest agent outage that still reports real outcomes.
+    job-ttl-seconds: ${ATLAS_JOB_TTL_SECONDS:}
   worker:
     command-topic: ${ATLAS_COMMAND_TOPIC:atlas.execution.command.openshift.${atlas.openshift.lane}.v1}
     observation-topic: ${ATLAS_OBSERVATION_TOPIC:atlas.execution.observed.openshift.${atlas.openshift.lane}.v1}
     target-ref: ${atlas.openshift.target-ref}
-    poll-interval-seconds: 2
+    poll-interval-seconds: ${ATLAS_POLL_INTERVAL_SECONDS:2}
+    # Engine (audit F-03): parallel advance threads, batched claims and relay.
+    concurrency: ${ATLAS_WORKER_CONCURRENCY:8}
+    claim-batch: ${ATLAS_WORKER_CLAIM_BATCH:4}
+    relay-threads: ${ATLAS_RELAY_THREADS:2}
+    relay-batch: ${ATLAS_RELAY_BATCH:200}
+    relay-timeout-ms: 20000
+    lease-seconds: 30
+    # Finished rows older than this are deleted (audit F-06). Must exceed the longest submission deadline window.
+    retention-days: ${ATLAS_LEDGER_RETENTION_DAYS:14}
+    # Optional command signatures (audit F-14): keyId:base64secret[,keyId2:secret2]. Empty = not required.
+    command-signing-keys: ${ATLAS_COMMAND_SIGNING_KEYS:}
     heartbeat:
       enabled: true
       interval-ms: ${ATLAS_HEARTBEAT_MS:15000}
 management:
-  endpoints.web.exposure.include: health
+  endpoints.web.exposure.include: health,prometheus
   endpoint.health.probes.enabled: true
+  # A stalled worker loop fails liveness, so the platform restarts the agent (audit F-08).
+  endpoint.health.group.liveness.include: livenessState,workerLoops
+  metrics.tags.lane: ${atlas.openshift.lane}

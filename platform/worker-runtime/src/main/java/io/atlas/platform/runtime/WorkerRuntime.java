@@ -31,7 +31,8 @@ import org.springframework.util.backoff.FixedBackOff;
 public class WorkerRuntime {
     @Bean
     ConcurrentKafkaListenerContainerFactory<Object, Object> kafkaListenerContainerFactory(
-            ConcurrentKafkaListenerContainerFactoryConfigurer configurer, ConsumerFactory<Object, Object> consumerFactory) {
+            ConcurrentKafkaListenerContainerFactoryConfigurer configurer,
+            ConsumerFactory<Object, Object> consumerFactory) {
         var factory = new ConcurrentKafkaListenerContainerFactory<Object, Object>();
         configurer.configure(factory, consumerFactory);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
@@ -41,13 +42,29 @@ public class WorkerRuntime {
         return factory;
     }
 
+    /** Health contributor {@code workerLoops} (in the liveness group), ledger gauges and retention. */
+    @Bean("workerLoops")
+    WorkerMaintenance workerMaintenance(
+            WorkerLedger ledger,
+            WorkerTasks tasks,
+            JdbcTemplate jdbc,
+            ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters,
+            @Value("${atlas.worker.retention-days:14}") int retentionDays,
+            @Value("${atlas.worker.stale-loop-seconds:60}") long staleSeconds) {
+        return new WorkerMaintenance(ledger, tasks, jdbc, meters, retentionDays, staleSeconds);
+    }
+
     @Bean
     @ConditionalOnProperty(name = "atlas.worker.heartbeat.enabled", havingValue = "true")
-    WorkerHeartbeat workerHeartbeat(JdbcTemplate jdbc, KafkaTemplate<String, String> kafka, WorkerRoute route,
+    WorkerHeartbeat workerHeartbeat(
+            JdbcTemplate jdbc,
+            KafkaTemplate<String, String> kafka,
+            WorkerRoute route,
             ObjectProvider<NativeHealthProbe> probe,
+            ObjectProvider<WorkerMaintenance> loops,
             @Value("${atlas.worker.observation-topic}") String topic,
             @Value("${atlas.worker.target-ref:}") String targetRef,
             @Value("${atlas.worker.version:0.1.0-SNAPSHOT}") String version) {
-        return new WorkerHeartbeat(jdbc, kafka, route, probe, topic, targetRef, version);
+        return new WorkerHeartbeat(jdbc, kafka, route, probe, loops, topic, targetRef, version);
     }
 }

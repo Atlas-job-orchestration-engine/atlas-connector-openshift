@@ -84,6 +84,38 @@ class ContainerJobCatalogTest {
                 IllegalArgumentException.class,
                 () -> new ContainerJobDefinition(
                         "x", "img:1", null, null, Set.of("ATLAS_X"), 60, null, null, null, false));
+        for (String zero : List.of("0m", "0")) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new ContainerJobDefinition("x", "img:1", null, null, null, 60, zero, null, null, false));
+        }
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ContainerJobDefinition("x", "img:1", null, null, null, 60, null, "0Mi", null, false));
+    }
+
+    /** A caller may never be handed a variable that loads code, swaps programs or redirects traffic. */
+    @Test
+    void allowedEnvNeverIncludesCodeLoadingOrTrafficRedirectingNames() {
+        for (String name : List.of(
+                "LD_PRELOAD",
+                "PATH",
+                "PYTHONPATH",
+                "NODE_OPTIONS",
+                "JAVA_TOOL_OPTIONS",
+                "HTTPS_PROXY",
+                "REQUESTS_CA_BUNDLE",
+                "BASH_ENV")) {
+            var error = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new ContainerJobDefinition(
+                            "x", "img:1", null, null, Set.of("WHO", name), 60, null, null, null, false));
+            assertTrue(error.getMessage().contains(name), error.getMessage());
+        }
+        // the catalog author may still fix such a value: the caller cannot change it
+        var fixed = new ContainerJobDefinition(
+                "x", "img:1", null, java.util.Map.of("PYTHONPATH", "/app"), Set.of("WHO"), 60, null, null, null, false);
+        assertEquals("/app", fixed.env().get("PYTHONPATH"));
     }
 
     @Test

@@ -1,6 +1,7 @@
-# Job pods get no network unless their definition says `network: true` (label atlas.io/network=egress).
 # Enforced only where the network plugin implements NetworkPolicy (OpenShift OVN-Kubernetes does; kind's
 # default kindnet did not in our test).
+#
+# Job pods get no network unless their definition says `network: true` (label atlas.io/network=egress).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -23,3 +24,36 @@ spec:
       app.kubernetes.io/managed-by: atlas-openshift-agent
       atlas.io/network: egress
   policyTypes: [Ingress]
+---
+# Outbound-only is not enough on its own: a network-enabled job could still connect to anything in the
+# namespace. So whatever the agent keeps here accepts connections only from the agent, in every overlay
+# (in production, where the ledger and Kafka are managed services outside the namespace, these select no
+# pods and do nothing; protect those services with their own credentials and firewall rules).
+# `oc port-forward` goes through the kubelet, not the pod network, so it is not affected.
+#
+# The agent's ledger (inbox, attempt intent, outbox): only the agent may connect.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-ledger-from-agent
+spec:
+  podSelector:
+    matchLabels: {app: atlas-agent-ledger}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: atlas-openshift-agent}}
+---
+# An in-namespace Kafka (sandbox overlay): only the agent, and the broker itself, may connect.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-kafka-from-agent
+spec:
+  podSelector:
+    matchLabels: {app: atlas-kafka}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: atlas-openshift-agent}}
+        - podSelector: {matchLabels: {app: atlas-kafka}}

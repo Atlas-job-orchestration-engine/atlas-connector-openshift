@@ -10,7 +10,6 @@ resources:
   - ../../base
   - kafka.yaml
   - ledger.yaml
-  - network-policy.yaml
 images:
   - name: atlas-openshift-agent
     newName: image-registry.openshift-image-registry.svc:5000/__NS__/atlas-openshift-agent
