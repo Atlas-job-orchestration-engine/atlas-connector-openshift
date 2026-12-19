@@ -11,8 +11,13 @@ import java.util.Set;
  *                  {@code restricted-v2} gives every namespace its own UID range and refuses pinned UIDs;
  *                  vanilla Kubernetes needs one for images that default to root)
  */
-public record OpenShiftTarget(String targetRef, int targetVersion, String namespace, Set<String> tenants,
-                              Set<String> applications, Long runAsUser) {
+public record OpenShiftTarget(
+        String targetRef,
+        int targetVersion,
+        String namespace,
+        Set<String> tenants,
+        Set<String> applications,
+        Long runAsUser) {
     public OpenShiftTarget {
         Objects.requireNonNull(targetRef, "targetRef");
         Objects.requireNonNull(namespace, "namespace");

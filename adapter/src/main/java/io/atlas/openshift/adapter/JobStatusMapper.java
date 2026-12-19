@@ -18,8 +18,8 @@ import java.util.Set;
  * pull back-off fails after a grace period, a running container is RUNNING, anything else NO_CHANGE.
  */
 public final class JobStatusMapper {
-    static final Set<String> PERMANENT_WAITING = Set.of("InvalidImageName", "ErrImageNeverPull",
-            "CreateContainerConfigError", "CreateContainerError");
+    static final Set<String> PERMANENT_WAITING =
+            Set.of("InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError", "CreateContainerError");
     static final Set<String> PULL_WAITING = Set.of("ErrImagePull", "ImagePullBackOff");
 
     public record Mapped(Status status, String nativeStatus, String evidence, boolean deleteJob) {}
@@ -27,20 +27,24 @@ public final class JobStatusMapper {
     private JobStatusMapper() {}
 
     public static Mapped map(Job job, List<Pod> pods, Instant now, Duration pullGrace) {
-        String ref = "job/" + job.getMetadata().getNamespace() + "/" + job.getMetadata().getName();
+        String ref = "job/" + job.getMetadata().getNamespace() + "/"
+                + job.getMetadata().getName();
         Optional<ContainerStatus> container = pods.stream()
                 .max(Comparator.comparing(p -> String.valueOf(p.getMetadata().getCreationTimestamp())))
                 .flatMap(p -> p.getStatus() == null || p.getStatus().getContainerStatuses() == null
-                        ? Optional.empty() : p.getStatus().getContainerStatuses().stream().findFirst());
+                        ? Optional.empty()
+                        : p.getStatus().getContainerStatuses().stream().findFirst());
         String podName = pods.isEmpty() ? "-" : pods.getLast().getMetadata().getName();
 
         if (condition(job, "Complete")) {
             return new Mapped(Status.SUCCEEDED, "Complete", ref + " exit=0" + duration(job), false);
         }
-        Optional<JobCondition> failed = job.getStatus() == null || job.getStatus().getConditions() == null
-                ? Optional.empty()
-                : job.getStatus().getConditions().stream()
-                        .filter(c -> "Failed".equals(c.getType()) && "True".equals(c.getStatus())).findFirst();
+        Optional<JobCondition> failed =
+                job.getStatus() == null || job.getStatus().getConditions() == null
+                        ? Optional.empty()
+                        : job.getStatus().getConditions().stream()
+                                .filter(c -> "Failed".equals(c.getType()) && "True".equals(c.getStatus()))
+                                .findFirst();
         if (failed.isPresent()) {
             String reason = String.valueOf(failed.get().getReason());
             if ("DeadlineExceeded".equals(reason)) {
@@ -57,8 +61,12 @@ public final class JobStatusMapper {
                     return new Mapped(Status.FAILED, "Waiting/" + reason, ref + " pod=" + podName + " " + reason, true);
                 }
                 if (PULL_WAITING.contains(reason) && age(job, now).compareTo(pullGrace) >= 0) {
-                    return new Mapped(Status.FAILED, "Waiting/" + reason,
-                            ref + " pod=" + podName + " " + reason + " for " + age(job, now).toSeconds() + "s", true);
+                    return new Mapped(
+                            Status.FAILED,
+                            "Waiting/" + reason,
+                            ref + " pod=" + podName + " " + reason + " for "
+                                    + age(job, now).toSeconds() + "s",
+                            true);
                 }
                 return new Mapped(Status.NO_CHANGE, "Waiting/" + reason, ref, false);
             }
@@ -70,14 +78,18 @@ public final class JobStatusMapper {
     }
 
     private static boolean condition(Job job, String type) {
-        return job.getStatus() != null && job.getStatus().getConditions() != null
+        return job.getStatus() != null
+                && job.getStatus().getConditions() != null
                 && job.getStatus().getConditions().stream()
                         .anyMatch(c -> type.equals(c.getType()) && "True".equals(c.getStatus()));
     }
 
     private static String exit(Optional<ContainerStatus> container) {
-        return container.map(ContainerStatus::getState)
-                .map(s -> s.getTerminated() == null ? "" : " exit=" + s.getTerminated().getExitCode())
+        return container
+                .map(ContainerStatus::getState)
+                .map(s -> s.getTerminated() == null
+                        ? ""
+                        : " exit=" + s.getTerminated().getExitCode())
                 .orElse("");
     }
 
@@ -85,8 +97,11 @@ public final class JobStatusMapper {
         if (job.getStatus().getStartTime() == null || job.getStatus().getCompletionTime() == null) {
             return "";
         }
-        return " durationMs=" + Duration.between(Instant.parse(job.getStatus().getStartTime()),
-                Instant.parse(job.getStatus().getCompletionTime())).toMillis();
+        return " durationMs="
+                + Duration.between(
+                                Instant.parse(job.getStatus().getStartTime()),
+                                Instant.parse(job.getStatus().getCompletionTime()))
+                        .toMillis();
     }
 
     private static Duration age(Job job, Instant now) {

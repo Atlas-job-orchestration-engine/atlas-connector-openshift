@@ -1,9 +1,9 @@
 package io.atlas.openshift.adapter;
 
+import io.atlas.openshift.adapter.JobStatusMapper.Mapped;
 import io.atlas.platform.containerjobs.CatalogAdmission;
 import io.atlas.platform.containerjobs.ContainerJobCatalog;
 import io.atlas.platform.containerjobs.ContainerJobDefinition;
-import io.atlas.openshift.adapter.JobStatusMapper.Mapped;
 import io.atlas.platform.contracts.ExecutionCommand;
 import io.atlas.platform.contracts.NativeExecutionAdapter;
 import io.atlas.platform.contracts.NativeHealthProbe;
@@ -29,8 +29,12 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
     private final Duration pullGrace;
     private final Clock clock;
 
-    public OpenShiftJobAdapter(KubernetesClient client, OpenShiftTarget target, ContainerJobCatalog catalog,
-            Duration pullGrace, Clock clock) {
+    public OpenShiftJobAdapter(
+            KubernetesClient client,
+            OpenShiftTarget target,
+            ContainerJobCatalog catalog,
+            Duration pullGrace,
+            Clock clock) {
         this.client = client;
         this.target = target;
         this.admission = new CatalogAdmission(target.scope(), catalog);
@@ -55,14 +59,20 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
         }
         Job job = JobSpecFactory.build(command, definition, target);
         try {
-            Job created = client.batch().v1().jobs().inNamespace(target.namespace()).resource(job).create();
+            Job created = client.batch()
+                    .v1()
+                    .jobs()
+                    .inNamespace(target.namespace())
+                    .resource(job)
+                    .create();
             return acknowledged(created, "created");
         } catch (KubernetesClientException error) {
             return switch (error.getCode()) {
                 case 409 -> adopt(command, "already exists");
                 case 403 -> new Submission(Disposition.REJECTED, null, null, "FORBIDDEN " + brief(error));
                 case 400, 422 -> new Submission(Disposition.REJECTED, null, null, "INVALID_JOB " + brief(error));
-                case 404 -> new Submission(Disposition.REJECTED, null, null, "NAMESPACE_NOT_FOUND " + target.namespace());
+                case 404 ->
+                    new Submission(Disposition.REJECTED, null, null, "NAMESPACE_NOT_FOUND " + target.namespace());
                 default -> adopt(command, "after error " + error.getCode()); // timeout, 5xx: did the create land?
             };
         }
@@ -71,25 +81,40 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
     /** Looks the Job up by its deterministic name; it counts only if it carries this attempt's key. */
     private Submission adopt(ExecutionCommand command, String why) {
         try {
-            Job existing = client.batch().v1().jobs().inNamespace(target.namespace())
-                    .withName(OpenShiftNaming.jobName(command)).get();
-            if (existing != null && Objects.equals(command.idempotencyKey(),
-                    existing.getMetadata().getAnnotations().get(OpenShiftNaming.IDEMPOTENCY))) {
+            Job existing = client.batch()
+                    .v1()
+                    .jobs()
+                    .inNamespace(target.namespace())
+                    .withName(OpenShiftNaming.jobName(command))
+                    .get();
+            if (existing != null
+                    && Objects.equals(
+                            command.idempotencyKey(),
+                            existing.getMetadata().getAnnotations().get(OpenShiftNaming.IDEMPOTENCY))) {
                 return acknowledged(existing, "adopted, " + why);
             }
             if (existing != null) {
-                return new Submission(Disposition.REJECTED, null, null, "NAME_COLLISION " + existing.getMetadata().getName());
+                return new Submission(
+                        Disposition.REJECTED,
+                        null,
+                        null,
+                        "NAME_COLLISION " + existing.getMetadata().getName());
             }
-            return new Submission(Disposition.UNCERTAIN, null, null, "SUBMIT_OUTCOME_UNKNOWN " + why + ", job not found");
+            return new Submission(
+                    Disposition.UNCERTAIN, null, null, "SUBMIT_OUTCOME_UNKNOWN " + why + ", job not found");
         } catch (KubernetesClientException lookupFailed) {
-            return new Submission(Disposition.UNCERTAIN, null, null, "SUBMIT_OUTCOME_UNKNOWN " + why + ", lookup failed");
+            return new Submission(
+                    Disposition.UNCERTAIN, null, null, "SUBMIT_OUTCOME_UNKNOWN " + why + ", lookup failed");
         }
     }
 
     private Submission acknowledged(Job job, String how) {
         var meta = job.getMetadata();
         String nativeId = OpenShiftNaming.nativeId(meta.getNamespace(), meta.getName(), meta.getUid());
-        return new Submission(Disposition.ACKNOWLEDGED, nativeId, "Created",
+        return new Submission(
+                Disposition.ACKNOWLEDGED,
+                nativeId,
+                "Created",
                 "job/" + meta.getNamespace() + "/" + meta.getName() + " uid=" + meta.getUid() + " " + how);
     }
 
@@ -109,8 +134,11 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
                     ? new Result(Status.CANCELLED, "Deleted", "job/" + id[0] + "/" + id[1] + " gone after cancel")
                     : new Result(Status.UNKNOWN, "NotFound", "job/" + id[0] + "/" + id[1] + " missing or replaced");
         }
-        var pods = client.pods().inNamespace(id[0])
-                .withLabel("batch.kubernetes.io/job-name", id[1]).list().getItems();
+        var pods = client.pods()
+                .inNamespace(id[0])
+                .withLabel("batch.kubernetes.io/job-name", id[1])
+                .list()
+                .getItems();
         Mapped mapped = JobStatusMapper.map(job, pods, clock.instant(), pullGrace);
 
         boolean terminal = mapped.status() != Status.RUNNING && mapped.status() != Status.NO_CHANGE;
@@ -125,8 +153,13 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
     }
 
     private void delete(String[] id) {
-        client.batch().v1().jobs().inNamespace(id[0]).withName(id[1])
-                .withPropagationPolicy(DeletionPropagation.BACKGROUND).delete();
+        client.batch()
+                .v1()
+                .jobs()
+                .inNamespace(id[0])
+                .withName(id[1])
+                .withPropagationPolicy(DeletionPropagation.BACKGROUND)
+                .delete();
     }
 
     // ------------------------------------------------------------------ health
@@ -134,8 +167,13 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
     @Override
     public Health check() {
         try {
-            client.batch().v1().jobs().inNamespace(target.namespace()).list(
-                    new io.fabric8.kubernetes.api.model.ListOptionsBuilder().withLimit(1L).build());
+            client.batch()
+                    .v1()
+                    .jobs()
+                    .inNamespace(target.namespace())
+                    .list(new io.fabric8.kubernetes.api.model.ListOptionsBuilder()
+                            .withLimit(1L)
+                            .build());
             return new Health(true, "jobs in " + target.namespace() + " readable");
         } catch (KubernetesClientException error) {
             return new Health(false, "kubernetes api: " + brief(error));
@@ -144,7 +182,8 @@ public final class OpenShiftJobAdapter implements NativeExecutionAdapter, Native
 
     private static String brief(KubernetesClientException error) {
         String message = error.getStatus() != null && error.getStatus().getReason() != null
-                ? error.getStatus().getReason() : error.getClass().getSimpleName();
+                ? error.getStatus().getReason()
+                : error.getClass().getSimpleName();
         return "code=" + error.getCode() + " " + message;
     }
 }

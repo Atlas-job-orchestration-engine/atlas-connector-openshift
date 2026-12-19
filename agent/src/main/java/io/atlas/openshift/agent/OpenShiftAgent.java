@@ -40,10 +40,19 @@ public class OpenShiftAgent {
     }
 
     @ConfigurationProperties("atlas.openshift")
-    public record AgentProperties(String lane, String namespace, String targetRef, Integer targetVersion,
-                                  Set<String> tenants, Set<String> applications, String context,
-                                  Integer imagePullGraceSeconds, String definitionsFile, String imageRegistry,
-                                  boolean requireDigest, Long jobRunAsUser) {
+    public record AgentProperties(
+            String lane,
+            String namespace,
+            String targetRef,
+            Integer targetVersion,
+            Set<String> tenants,
+            Set<String> applications,
+            String context,
+            Integer imagePullGraceSeconds,
+            String definitionsFile,
+            String imageRegistry,
+            boolean requireDigest,
+            Long jobRunAsUser) {
         /**
          * The shared catalog files (comma-separated), read as plain YAML, never as Spring configuration:
          * shell text like ${CODE:-3} must reach the container verbatim.
@@ -53,8 +62,13 @@ public class OpenShiftAgent {
         }
 
         OpenShiftTarget target() {
-            return new OpenShiftTarget(targetRef == null ? lane : targetRef,
-                    targetVersion == null ? 1 : targetVersion, namespace, tenants, applications, jobRunAsUser);
+            return new OpenShiftTarget(
+                    targetRef == null ? lane : targetRef,
+                    targetVersion == null ? 1 : targetVersion,
+                    namespace,
+                    tenants,
+                    applications,
+                    jobRunAsUser);
         }
     }
 
@@ -70,11 +84,12 @@ public class OpenShiftAgent {
     KubernetesClient kubernetesClient(AgentProperties properties) {
         // In a pod: the mounted service-account token. On a laptop: kubeconfig, pinned to the given context.
         Config config = properties.context() == null || properties.context().isBlank()
-                ? Config.autoConfigure(null) : Config.autoConfigure(properties.context());
+                ? Config.autoConfigure(null)
+                : Config.autoConfigure(properties.context());
         config.setNamespace(properties.namespace());
         config.setRequestTimeout(10_000);
         config.setConnectionTimeout(5_000);
-        config.setRequestRetryBackoffLimit(0);           // no hidden retry of an unsafe create (UCS §6)
+        config.setRequestRetryBackoffLimit(0); // no hidden retry of an unsafe create (UCS §6)
         return new KubernetesClientBuilder().withConfig(config).build();
     }
 
@@ -86,10 +101,14 @@ public class OpenShiftAgent {
 
     @Bean
     @Profile("!local-simulator")
-    OpenShiftJobAdapter openShiftJobAdapter(KubernetesClient client, AgentProperties properties,
-            ContainerJobCatalog catalog) {
-        return new OpenShiftJobAdapter(client, properties.target(), catalog,
-                Duration.ofSeconds(properties.imagePullGraceSeconds() == null ? 120 : properties.imagePullGraceSeconds()),
+    OpenShiftJobAdapter openShiftJobAdapter(
+            KubernetesClient client, AgentProperties properties, ContainerJobCatalog catalog) {
+        return new OpenShiftJobAdapter(
+                client,
+                properties.target(),
+                catalog,
+                Duration.ofSeconds(
+                        properties.imagePullGraceSeconds() == null ? 120 : properties.imagePullGraceSeconds()),
                 Clock.systemUTC());
     }
 

@@ -17,6 +17,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <aws.sdk.version>2.31.54</aws.sdk.version>
         <fabric8.version>7.4.0</fabric8.version>
+        <spotless.version>3.12.0</spotless.version>
+        <!-- override with -Dspotless.ratchetFrom=NONE to check every file -->
+        <spotless.ratchetFrom>origin/main</spotless.ratchetFrom>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -29,4 +32,38 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+    <build>
+        <plugins>
+            <!-- One formatter for every IDE: `mvn spotless:apply` formats, `mvn verify` (and CI) fails on drift.
+                 Palantir style = 4-space indent, 120 columns, as the code was already written. Wrap hand-laid-out
+                 blocks (e.g. nested fabric8 builders) in `// spotless:off` / `// spotless:on`.
+                 Ratchet: only files that differ from origin/main are checked and formatted, so the code base
+                 converges file by file as it is touched instead of in one unreviewable reformat commit. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <ratchetFrom>${spotless.ratchetFrom}</ratchetFrom>
+                    <java>
+                        <toggleOffOn/>
+                        <palantirJavaFormat>
+                            <version>2.103.0</version>
+                            <formatJavadoc>false</formatJavadoc>
+                        </palantirJavaFormat>
+                        <removeUnusedImports/>
+                        <trimTrailingWhitespace/>
+                        <endWithNewline/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

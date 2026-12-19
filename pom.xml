@@ -20,4 +20,17 @@
         <module>agent</module>
         <module>integration-tests</module>
     </modules>
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Lets `mvn spotless:apply` / `spotless:check` resolve from this aggregator; the configuration
+                     lives in build-parent/pom.xml, which every module inherits. -->
+                <plugin>
+                    <groupId>com.diffplug.spotless</groupId>
+                    <artifactId>spotless-maven-plugin</artifactId>
+                    <version>3.12.0</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

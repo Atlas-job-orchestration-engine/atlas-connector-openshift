@@ -1,0 +1,9 @@
+{
+  // Spotless (mvn spotless:apply) is the one Java formatter here; the editor's own would fight it on every save.
+  "[java]": {
+    "editor.formatOnSave": false,
+    "editor.formatOnPaste": false
+  },
+  "java.format.enabled": false,
+  "editor.rulers": [120]
+}

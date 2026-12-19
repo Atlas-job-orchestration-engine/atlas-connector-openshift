@@ -18,9 +18,16 @@ import java.util.regex.Pattern;
  * @param network    false (default): the workload gets no network at all
  */
 public record ContainerJobDefinition(
-        String name, String image, List<String> command, Map<String, String> env, Set<String> allowedEnv,
-        int deadlineSeconds, String cpu, String memory, String pullPolicy, boolean network
-) {
+        String name,
+        String image,
+        List<String> command,
+        Map<String, String> env,
+        Set<String> allowedEnv,
+        int deadlineSeconds,
+        String cpu,
+        String memory,
+        String pullPolicy,
+        boolean network) {
     private static final Pattern NAME = Pattern.compile("[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?");
     private static final Pattern ENV = Pattern.compile("[A-Z_][A-Z0-9_]{0,62}");
     private static final Pattern CPU = Pattern.compile("([0-9]+)m|[0-9]+(\\.[0-9]+)?");

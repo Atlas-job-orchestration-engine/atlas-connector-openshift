@@ -90,6 +90,15 @@ definition says `network: true`). `deploy/overlays/local-kind`: the same, in a k
 | `scripts/` | `local.sh` (local Kafka), `openshift.sh` (real OpenShift namespace), `send-command.sh`, `watch-observations.sh`, `publish-images.sh` |
 | `docs/` | [VERIFY](docs/VERIFY.md), [ADR 0001](docs/adr/0001-agent-per-namespace.md), [route inventory](docs/route-inventory.md), [runbook](docs/runbooks/README.md), [evidence](docs/evidence/README.md) ([latest local run](docs/evidence/local-kafka-2026-12-15.md)), diagrams, [explainer PDF](docs/atlas-openshift-agent.pdf) |
 
+## Contributing: formatting
+
+One formatter for every IDE: [Spotless](https://github.com/diffplug/spotless) with palantir-java-format (4-space
+indent, 120 columns). `mvn spotless:apply` formats; `mvn verify` and CI fail on drift. Only files that differ from
+`origin/main` are checked (ratchet), so the code base converges as files are touched. Keep IDE format-on-save off for
+Java (`.vscode/settings.json` does this for VS Code), or point the IDE at the same formatter. Hand-laid-out blocks,
+such as the nested builder in `JobSpecFactory`, sit between `// spotless:off` and `// spotless:on`.
+No `origin/main` (a fork or shallow clone)? Use `-Dspotless.ratchetFrom=NONE` to check everything.
+
 ## Status
 
 - **Verified on real OpenShift (16 Dec 2026):**

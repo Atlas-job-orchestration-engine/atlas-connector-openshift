@@ -10,7 +10,6 @@ import io.fabric8.kubernetes.api.model.batch.v1.JobBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * Builds the Kubernetes Job for one attempt from its registered definition. Hardened by default:
@@ -27,9 +26,10 @@ public final class JobSpecFactory {
         List<EnvVar> vars = new ArrayList<>();
         CatalogAdmission.environment(command, definition).forEach((k, v) -> vars.add(new EnvVar(k, v, null)));
 
-        Map<String, Quantity> resources = Map.of("cpu", new Quantity(definition.cpu()),
-                "memory", new Quantity(definition.memory()));
+        Map<String, Quantity> resources =
+                Map.of("cpu", new Quantity(definition.cpu()), "memory", new Quantity(definition.memory()));
         String hash = OpenShiftNaming.attemptHash(command);
+        // spotless:off  (the indentation mirrors the YAML nesting; a formatter would flatten it)
         return new JobBuilder()
                 .withNewMetadata()
                     .withName(OpenShiftNaming.jobName(command))
@@ -82,5 +82,6 @@ public final class JobSpecFactory {
                     .endTemplate()
                 .endSpec()
                 .build();
+        // spotless:on
     }
 }
