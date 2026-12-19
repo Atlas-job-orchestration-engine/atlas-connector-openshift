@@ -1,0 +1,305 @@
+{
+ "name": "audit-01-scope-and-trust",
+ "title": "Audit scope and trust boundaries: one lane",
+ "width": 1620,
+ "height": 960,
+ "nodes": [
+  {
+   "id": "frame",
+   "x": 660,
+   "y": 90,
+   "w": 920,
+   "h": 770,
+   "label": "",
+   "fill": "none",
+   "shape": "rectangle",
+   "dashed": true,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "atlas",
+   "x": 30,
+   "y": 390,
+   "w": 200,
+   "h": 110,
+   "label": "Atlas coordinator\n(out of scope,\nunverified)",
+   "fill": "violet",
+   "shape": "rectangle",
+   "dashed": true,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "kafka",
+   "x": 380,
+   "y": 380,
+   "w": 200,
+   "h": 130,
+   "label": "Kafka\ncommand topic\nobservation topic",
+   "fill": "white",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "agent",
+   "x": 720,
+   "y": 380,
+   "w": 280,
+   "h": 130,
+   "label": "Agent (1 replica)\nlistener · advance\nrelay · heartbeat",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "ledger",
+   "x": 720,
+   "y": 660,
+   "w": 280,
+   "h": 130,
+   "label": "Ledger PostgreSQL\ninbox · intent\noutbox · quarantine",
+   "fill": "yellow",
+   "shape": "ellipse",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "kube",
+   "x": 1200,
+   "y": 130,
+   "w": 330,
+   "h": 100,
+   "label": "Kubernetes API\nRBAC: jobs · pods · events",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "jobs",
+   "x": 1200,
+   "y": 390,
+   "w": 330,
+   "h": 110,
+   "label": "Job pods (default)\nno network · no SA token\nnon-root · read-only",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "egress",
+   "x": 1200,
+   "y": 660,
+   "w": 330,
+   "h": 110,
+   "label": "network: true jobs\noutbound only\nledger + Kafka denied",
+   "fill": "orange",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "kafka",
+   "label": "commands",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     230,
+     420
+    ],
+    [
+     380,
+     420
+    ]
+   ],
+   "label_at": [
+    305,
+    395
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "atlas",
+   "label": "facts",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     380,
+     480
+    ],
+    [
+     230,
+     480
+    ]
+   ],
+   "label_at": [
+    305,
+    515
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "agent",
+   "label": "command topic",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     580,
+     420
+    ],
+    [
+     720,
+     420
+    ]
+   ],
+   "label_at": [
+    650,
+    385
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "kafka",
+   "label": "facts +\nheartbeat",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     720,
+     480
+    ],
+    [
+     580,
+     480
+    ]
+   ],
+   "label_at": [
+    650,
+    540
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "ledger",
+   "label": "tx: stage · claim\nfence · outbox",
+   "color": "black",
+   "both": true,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    930,
+    600
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "kube",
+   "label": "create / get / delete Job",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     860,
+     380
+    ],
+    [
+     860,
+     180
+    ],
+    [
+     1200,
+     180
+    ]
+   ],
+   "label_at": [
+    1030,
+    150
+   ]
+  },
+  {
+   "from": "kube",
+   "to": "jobs",
+   "label": "schedules pods",
+   "color": "black",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    1440,
+    330
+   ]
+  },
+  {
+   "from": "egress",
+   "to": "ledger",
+   "label": "blocked by\nNetworkPolicy",
+   "color": "red",
+   "both": false,
+   "dashed": true,
+   "size": 16,
+   "points": [
+    [
+     1200,
+     725
+    ],
+    [
+     1000,
+     725
+    ]
+   ],
+   "label_at": [
+    1100,
+    690
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 680,
+   "y": 110,
+   "text": "OpenShift namespace = lane (trust boundary)",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 905,
+   "text": "blue = commands · green = facts / events · black = storage · red dashed = denied · dashed box = out of scope",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 30,
+   "y": 560,
+   "text": "tenantId is self-asserted\nin the command (F-14)",
+   "size": 16,
+   "color": "blue"
+  }
+ ]
+}

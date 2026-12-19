@@ -1,0 +1,244 @@
+{
+ "name": "v1-04-defence-in-depth",
+ "title": "Defence in depth: what a command must pass before anything runs",
+ "width": 2140,
+ "height": 900,
+ "nodes": [
+  {
+   "id": "msg",
+   "x": 40,
+   "y": 260,
+   "w": 190,
+   "h": 120,
+   "label": "Kafka\nmessage",
+   "fill": "violet"
+  },
+  {
+   "id": "g1",
+   "x": 300,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "1 Kafka\nper-lane topics\nSASL_SSL",
+   "fill": "blue"
+  },
+  {
+   "id": "g2",
+   "x": 560,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "2 Contract\n+ route",
+   "fill": "blue"
+  },
+  {
+   "id": "g3",
+   "x": 820,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "3 Admission\ntenant · target\ncatalog · env",
+   "fill": "blue"
+  },
+  {
+   "id": "g4",
+   "x": 1080,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "4 Catalog\nreviewed · baked\ndigest-pinned",
+   "fill": "blue"
+  },
+  {
+   "id": "g5",
+   "x": 1340,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "5 Pod hardening\nrestricted-v2",
+   "fill": "blue"
+  },
+  {
+   "id": "g6",
+   "x": 1600,
+   "y": 260,
+   "w": 200,
+   "h": 120,
+   "label": "6 Network\nPolicy",
+   "fill": "blue"
+  },
+  {
+   "id": "pod",
+   "x": 1880,
+   "y": 260,
+   "w": 210,
+   "h": 120,
+   "label": "Job pod\nruns",
+   "fill": "green"
+  },
+  {
+   "id": "b1",
+   "x": 300,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "other lanes'\ntopics (ACL)",
+   "fill": "red"
+  },
+  {
+   "id": "b2",
+   "x": 560,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "quarantine:\nbad JSON, wrong\nroute or key",
+   "fill": "red"
+  },
+  {
+   "id": "b3",
+   "x": 820,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "FAILED once:\nunknown definition\nenv not allowed",
+   "fill": "red"
+  },
+  {
+   "id": "b4",
+   "x": 1080,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "agent won't start:\nunpinned image\nbanned env name",
+   "fill": "red"
+  },
+  {
+   "id": "b5",
+   "x": 1340,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "no root, no caps\nno token, RO root\nlimits = requests",
+   "fill": "red"
+  },
+  {
+   "id": "b6",
+   "x": 1600,
+   "y": 540,
+   "w": 200,
+   "h": 120,
+   "label": "no ingress\nno egress\n(unless network)",
+   "fill": "red"
+  }
+ ],
+ "edges": [
+  {
+   "from": "msg",
+   "to": "g1",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g1",
+   "to": "g2",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g2",
+   "to": "g3",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g3",
+   "to": "g4",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g4",
+   "to": "g5",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g5",
+   "to": "g6",
+   "label": "",
+   "color": "blue"
+  },
+  {
+   "from": "g6",
+   "to": "pod",
+   "label": "",
+   "color": "green"
+  },
+  {
+   "from": "g1",
+   "to": "b1",
+   "label": "blocks",
+   "color": "red"
+  },
+  {
+   "from": "g2",
+   "to": "b2",
+   "label": "blocks",
+   "color": "red"
+  },
+  {
+   "from": "g3",
+   "to": "b3",
+   "label": "refuses",
+   "color": "red"
+  },
+  {
+   "from": "g4",
+   "to": "b4",
+   "label": "blocks",
+   "color": "red"
+  },
+  {
+   "from": "g5",
+   "to": "b5",
+   "label": "enforces",
+   "color": "red"
+  },
+  {
+   "from": "g6",
+   "to": "b6",
+   "label": "enforces",
+   "color": "red"
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 160,
+   "text": "The message carries only a definition name + allow-listed env. Image, command, resources and network come from the catalog.",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 740,
+   "text": "7 RBAC (around everything): the agent's Role covers Jobs, Pods, logs and events in its own namespace only; no Secrets, no cluster scope.",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 790,
+   "text": "8 Evidence hygiene: env values never appear in facts, health or logs.",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 860,
+   "text": "blue = path of an accepted command  ·  red = what each layer stops",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

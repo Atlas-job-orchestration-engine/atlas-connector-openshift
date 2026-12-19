@@ -1,0 +1,68 @@
+{
+  "source": "v1-architecture-guide-2026-12-18.md §19",
+  "guarantees": [
+    {
+      "#": "G1",
+      "Guarantee": "No acknowledged command is lost",
+      "Mechanism": "ledger commit before ack",
+      "Proven by": "WorkerLedgerTest; kind/sandbox runs",
+      "Status": "Holds"
+    },
+    {
+      "#": "G2",
+      "Guarantee": "Redelivery has no effect",
+      "Mechanism": "inbox PK + fingerprint",
+      "Proven by": "`aDuplicateDeliveryCreatesNoSecondIntent`; simulator \"duplicate\"",
+      "Status": "Holds"
+    },
+    {
+      "#": "G3",
+      "Guarantee": "One attempt → at most one Job",
+      "Mechanism": "deterministic name + key-checked adoption",
+      "Proven by": "`submitCreatesOneHardenedJobAndIsIdempotent`, `aJobOfTheSameNameFromAnotherAttemptIsNeverAdopted`",
+      "Status": "Holds"
+    },
+    {
+      "#": "G4",
+      "Guarantee": "Facts never lost, in order per attempt",
+      "Mechanism": "transactional outbox + ordered relay",
+      "Proven by": "WorkerLedgerTest; observed-topic recordings",
+      "Status": "Holds"
+    },
+    {
+      "#": "G5",
+      "Guarantee": "Stale workers cannot corrupt state",
+      "Mechanism": "lease + fence",
+      "Proven by": "Code; single-instance tests (multi-instance untested)",
+      "Status": "Holds by design"
+    },
+    {
+      "#": "G6",
+      "Guarantee": "Only reviewed workloads run",
+      "Mechanism": "catalog + admission + digest",
+      "Proven by": "ContainerJobCatalogTest, admission tests, sandbox refusals",
+      "Status": "Holds"
+    },
+    {
+      "#": "G7",
+      "Guarantee": "Workloads are contained",
+      "Mechanism": "pod hardening + NetPol + RBAC",
+      "Proven by": "Spec tests; `restricted-v2` on both clusters (NetPol enforcement not yet exercised)",
+      "Status": "Holds (partly verified)"
+    },
+    {
+      "#": "G8",
+      "Guarantee": "Uncertainty is surfaced",
+      "Mechanism": "UNKNOWN with evidence",
+      "Proven by": "tests for missing/replaced/ambiguous",
+      "Status": "Holds; **resolution missing** (audit F-01/F-02)"
+    },
+    {
+      "#": "G9",
+      "Guarantee": "Agent liveness visible",
+      "Mechanism": "heartbeat",
+      "Proven by": "Atlas `GET /api/agents`",
+      "Status": "Holds"
+    }
+  ]
+}

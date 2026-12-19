@@ -1,0 +1,278 @@
+{
+ "name": "v1-02-life-of-a-job",
+ "title": "Life of one job: run-8841 · codebase-health · MAX_TODOS=25",
+ "width": 1960,
+ "height": 1100,
+ "nodes": [
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 200,
+   "w": 220,
+   "h": 110,
+   "label": "Atlas",
+   "fill": "violet"
+  },
+  {
+   "id": "cmd",
+   "x": 380,
+   "y": 200,
+   "w": 250,
+   "h": 110,
+   "label": "command topic",
+   "fill": "orange"
+  },
+  {
+   "id": "listen",
+   "x": 760,
+   "y": 200,
+   "w": 280,
+   "h": 110,
+   "label": "Listener\nvalidate · admit",
+   "fill": "blue"
+  },
+  {
+   "id": "advance",
+   "x": 1180,
+   "y": 200,
+   "w": 270,
+   "h": 110,
+   "label": "advance loop\n(every 200 ms)",
+   "fill": "blue"
+  },
+  {
+   "id": "k8s",
+   "x": 1620,
+   "y": 200,
+   "w": 280,
+   "h": 110,
+   "label": "Kubernetes API",
+   "fill": "green"
+  },
+  {
+   "id": "ledger",
+   "x": 760,
+   "y": 470,
+   "w": 420,
+   "h": 150,
+   "label": "Ledger\nattempt_intent\nPENDING → … → SUCCEEDED",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "obs",
+   "x": 380,
+   "y": 760,
+   "w": 250,
+   "h": 110,
+   "label": "observed topic",
+   "fill": "orange"
+  },
+  {
+   "id": "relay",
+   "x": 760,
+   "y": 760,
+   "w": 280,
+   "h": 110,
+   "label": "relay loop\n(in sequence order)",
+   "fill": "blue"
+  },
+  {
+   "id": "observe",
+   "x": 1180,
+   "y": 760,
+   "w": 270,
+   "h": 110,
+   "label": "observe\n(every 2 s)",
+   "fill": "blue"
+  },
+  {
+   "id": "pod",
+   "x": 1620,
+   "y": 760,
+   "w": 280,
+   "h": 110,
+   "label": "Job pod\natlas-afda1a03…",
+   "fill": "green"
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "cmd",
+   "label": "1  RUN",
+   "color": "blue",
+   "label_at": [
+    320,
+    175
+   ]
+  },
+  {
+   "from": "cmd",
+   "to": "listen",
+   "label": "2  consume",
+   "color": "blue"
+  },
+  {
+   "from": "listen",
+   "to": "ledger",
+   "label": "3  inbox + intent + fact #1\nCOMMIT, then ack Kafka",
+   "points": [
+    [
+     900,
+     310
+    ],
+    [
+     900,
+     470
+    ]
+   ],
+   "label_at": [
+    1010,
+    390
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "advance",
+   "label": "4  claim\nlease 30 s, fence+1",
+   "points": [
+    [
+     1130,
+     500
+    ],
+    [
+     1315,
+     500
+    ],
+    [
+     1315,
+     310
+    ]
+   ],
+   "label_at": [
+    1400,
+    410
+   ]
+  },
+  {
+   "from": "advance",
+   "to": "k8s",
+   "label": "5  create Job\n(201 / 409 adopt)",
+   "color": "blue",
+   "label_at": [
+    1535,
+    165
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "pod",
+   "label": "6  starts pod",
+   "color": "green"
+  },
+  {
+   "from": "pod",
+   "to": "observe",
+   "label": "7  Job + Pod\nstatus",
+   "color": "green",
+   "label_at": [
+    1535,
+    910
+   ]
+  },
+  {
+   "from": "observe",
+   "to": "ledger",
+   "label": "8  facts #2–#4\nSUBMITTED · RUNNING · SUCCEEDED",
+   "color": "green",
+   "points": [
+    [
+     1315,
+     760
+    ],
+    [
+     1315,
+     590
+    ],
+    [
+     1130,
+     590
+    ]
+   ],
+   "label_at": [
+    1480,
+    665
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "relay",
+   "label": "9  oldest unsent",
+   "points": [
+    [
+     900,
+     620
+    ],
+    [
+     900,
+     760
+    ]
+   ],
+   "label_at": [
+    790,
+    690
+   ]
+  },
+  {
+   "from": "relay",
+   "to": "obs",
+   "label": "10  publish\nacks=all",
+   "color": "green",
+   "label_at": [
+    695,
+    910
+   ]
+  },
+  {
+   "from": "obs",
+   "to": "atlas",
+   "label": "11  SUCCEEDED\nexit=0",
+   "color": "green",
+   "points": [
+    [
+     380,
+     815
+    ],
+    [
+     150,
+     815
+    ],
+    [
+     150,
+     310
+    ]
+   ],
+   "label_at": [
+    245,
+    560
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 990,
+   "text": "Real timing (hello on doomeddr-dev, 16 Dec): #1 04:15:25 → #2 04:15:25 → #3 04:15:28 → #4 04:15:35",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 1050,
+   "text": "blue = commands/requests  ·  green = facts/status  ·  black = ledger writes/reads",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

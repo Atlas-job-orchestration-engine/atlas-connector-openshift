@@ -1,0 +1,105 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "annotations": {
+      "atlas.io/tenant-id": "atlas",
+      "atlas.io/job-run-id": "run-8841",
+      "atlas.io/attempt-id": "run-8841-a1",
+      "atlas.io/idempotency-key": "atlas:run-8841:1",
+      "atlas.io/target": "team-a-batch:1"
+    },
+    "labels": {
+      "app.kubernetes.io/managed-by": "atlas-openshift-agent",
+      "atlas.io/attempt-hash": "afda1a031c5c948d4dbf9609",
+      "atlas.io/definition": "codebase-health"
+    },
+    "name": "atlas-afda1a031c5c948d4dbf9609",
+    "namespace": "team-a-batch"
+  },
+  "spec": {
+    "activeDeadlineSeconds": 300,
+    "backoffLimit": 0,
+    "template": {
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/managed-by": "atlas-openshift-agent",
+          "atlas.io/attempt-hash": "afda1a031c5c948d4dbf9609",
+          "atlas.io/network": "none"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "containers": [
+          {
+            "command": [
+              "python",
+              "/app/main.py"
+            ],
+            "env": [
+              {
+                "name": "ATLAS_ATTEMPT_ID",
+                "value": "run-8841-a1"
+              },
+              {
+                "name": "ATLAS_JOB_RUN_ID",
+                "value": "run-8841"
+              },
+              {
+                "name": "MAX_TODOS",
+                "value": "25"
+              }
+            ],
+            "image": "ghcr.io/atlas-job-orchestration-engine/atlas-apps/codebase-health:1",
+            "imagePullPolicy": "IfNotPresent",
+            "name": "job",
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "ephemeral-storage": "256Mi",
+                "memory": "256Mi"
+              },
+              "requests": {
+                "cpu": "500m",
+                "ephemeral-storage": "256Mi",
+                "memory": "256Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/tmp",
+                "name": "tmp"
+              }
+            ]
+          }
+        ],
+        "enableServiceLinks": false,
+        "restartPolicy": "Never",
+        "securityContext": {
+          "runAsNonRoot": true,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "volumes": [
+          {
+            "emptyDir": {
+              "sizeLimit": "64Mi"
+            },
+            "name": "tmp"
+          }
+        ]
+      }
+    },
+    "ttlSecondsAfterFinished": 86400
+  }
+}

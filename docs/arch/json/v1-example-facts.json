@@ -1,0 +1,33 @@
+{
+  "note": "recorded on doomeddr-dev 2026-12-16 (scripts/openshift.sh watch)",
+  "facts": [
+    {
+      "time": "04:15:25",
+      "sequence": 1,
+      "status": "SUBMITTING",
+      "source": "WORKER_LEDGER",
+      "reference": "COMMAND_PERSISTED"
+    },
+    {
+      "time": "04:15:25",
+      "sequence": 2,
+      "status": "SUBMITTED",
+      "source": "KUBERNETES_API",
+      "reference": "job/doomeddr-dev/atlas-f31b4ea788fe8c47e6363738 uid=237fdc2a-… created"
+    },
+    {
+      "time": "04:15:28",
+      "sequence": 3,
+      "status": "RUNNING",
+      "source": "KUBERNETES_API",
+      "reference": "job/doomeddr-dev/atlas-f31b4ea788fe8c47e6363738 pod=atlas-f31b…-nkj86"
+    },
+    {
+      "time": "04:15:35",
+      "sequence": 4,
+      "status": "SUCCEEDED",
+      "source": "KUBERNETES_API",
+      "reference": "job/doomeddr-dev/atlas-f31b4ea788fe8c47e6363738 exit=0 durationMs=9000"
+    }
+  ]
+}

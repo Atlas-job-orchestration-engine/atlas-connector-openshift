@@ -1,0 +1,137 @@
+{
+  "source": "agent/src/main/resources/application.yaml",
+  "explained": [
+    {
+      "Variable": "`ATLAS_LANE`",
+      "Default": "required",
+      "Example": "`team-a-batch`",
+      "Effect": "Lane name; default namespace, target and topics"
+    },
+    {
+      "Variable": "`ATLAS_TENANTS` / `ATLAS_APPLICATIONS`",
+      "Default": "`atlas` / any",
+      "Example": "`atlas` / `atlas`",
+      "Effect": "Who may submit"
+    },
+    {
+      "Variable": "`ATLAS_KAFKA_BOOTSTRAP_SERVERS`",
+      "Default": "required",
+      "Example": "`kafka-bootstrap.example.internal:9093`",
+      "Effect": "Kafka"
+    },
+    {
+      "Variable": "`ATLAS_DEFINITIONS_FILE`",
+      "Default": "`/app/catalog/container-jobs.yaml`",
+      "Example": "add `smoke-tests.yaml` in test",
+      "Effect": "Catalog files"
+    },
+    {
+      "Variable": "`ATLAS_REQUIRE_DIGEST`",
+      "Default": "false",
+      "Example": "`true` in prod",
+      "Effect": "Refuse unpinned images"
+    },
+    {
+      "Variable": "`ATLAS_JOB_RUN_AS_USER`",
+      "Default": "empty",
+      "Example": "empty on OpenShift, `65534` on kind",
+      "Effect": "Job UID"
+    },
+    {
+      "Variable": "`ATLAS_JOB_TTL_SECONDS`",
+      "Default": "86400",
+      "Example": "172800",
+      "Effect": "How long finished Jobs stay readable"
+    },
+    {
+      "Variable": "`ATLAS_IMAGE_PULL_GRACE_SECONDS`",
+      "Default": "120",
+      "Example": "60",
+      "Effect": "Pull-error tolerance"
+    },
+    {
+      "Variable": "`ATLAS_HEARTBEAT_MS`",
+      "Default": "15000",
+      "Example": "5000",
+      "Effect": "Heartbeat interval"
+    }
+  ],
+  "all_variables": [
+    {
+      "variable": "ATLAS_KAFKA_BOOTSTRAP_SERVERS",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_KAFKA_GROUP_ID",
+      "default": "atlas-worker-openshift-${atlas.openshift.lane"
+    },
+    {
+      "variable": "ATLAS_SIMULATOR_ENABLED",
+      "default": "false"
+    },
+    {
+      "variable": "ATLAS_LANE",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_NAMESPACE",
+      "default": "${ATLAS_LANE"
+    },
+    {
+      "variable": "ATLAS_TARGET_REF",
+      "default": "${ATLAS_LANE"
+    },
+    {
+      "variable": "ATLAS_TARGET_VERSION",
+      "default": "1"
+    },
+    {
+      "variable": "ATLAS_TENANTS",
+      "default": "atlas"
+    },
+    {
+      "variable": "ATLAS_APPLICATIONS",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_KUBE_CONTEXT",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_IMAGE_PULL_GRACE_SECONDS",
+      "default": "120"
+    },
+    {
+      "variable": "ATLAS_DEFINITIONS_FILE",
+      "default": "/app/catalog/container-jobs.yaml"
+    },
+    {
+      "variable": "ATLAS_IMAGE_REGISTRY",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_REQUIRE_DIGEST",
+      "default": "false"
+    },
+    {
+      "variable": "ATLAS_JOB_RUN_AS_USER",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_JOB_TTL_SECONDS",
+      "default": ""
+    },
+    {
+      "variable": "ATLAS_COMMAND_TOPIC",
+      "default": "atlas.execution.command.openshift.${atlas.openshift.lane"
+    },
+    {
+      "variable": "ATLAS_OBSERVATION_TOPIC",
+      "default": "atlas.execution.observed.openshift.${atlas.openshift.lane"
+    },
+    {
+      "variable": "ATLAS_HEARTBEAT_MS",
+      "default": "15000"
+    }
+  ]
+}

@@ -1,0 +1,343 @@
+{
+ "name": "v1-03-attempt-state-machine",
+ "title": "Attempt state machine (attempt_intent.state)",
+ "width": 1860,
+ "height": 1020,
+ "nodes": [
+  {
+   "id": "pending",
+   "x": 60,
+   "y": 250,
+   "w": 240,
+   "h": 100,
+   "label": "PENDING\n(staged)",
+   "fill": "yellow"
+  },
+  {
+   "id": "disp",
+   "x": 440,
+   "y": 250,
+   "w": 240,
+   "h": 100,
+   "label": "DISPATCHING\n(leased)",
+   "fill": "blue"
+  },
+  {
+   "id": "sub",
+   "x": 820,
+   "y": 250,
+   "w": 240,
+   "h": 100,
+   "label": "SUBMITTED",
+   "fill": "blue"
+  },
+  {
+   "id": "run",
+   "x": 1260,
+   "y": 250,
+   "w": 240,
+   "h": 100,
+   "label": "RUNNING",
+   "fill": "blue"
+  },
+  {
+   "id": "canc",
+   "x": 40,
+   "y": 700,
+   "w": 250,
+   "h": 100,
+   "label": "CANCELLED\n_BEFORE_SUBMIT",
+   "fill": "gray"
+  },
+  {
+   "id": "frej",
+   "x": 330,
+   "y": 700,
+   "w": 250,
+   "h": 100,
+   "label": "FAILED\nrejected / deadline",
+   "fill": "red"
+  },
+  {
+   "id": "unk",
+   "x": 650,
+   "y": 700,
+   "w": 250,
+   "h": 100,
+   "label": "UNKNOWN\n(final in v1)",
+   "fill": "orange"
+  },
+  {
+   "id": "frun",
+   "x": 980,
+   "y": 700,
+   "w": 250,
+   "h": 100,
+   "label": "FAILED\nexit≠0 · image\nrefused · OOM",
+   "fill": "red"
+  },
+  {
+   "id": "tout",
+   "x": 1270,
+   "y": 700,
+   "w": 240,
+   "h": 100,
+   "label": "TIMED_OUT",
+   "fill": "red"
+  },
+  {
+   "id": "succ",
+   "x": 1560,
+   "y": 700,
+   "w": 240,
+   "h": 100,
+   "label": "SUCCEEDED",
+   "fill": "green"
+  }
+ ],
+ "edges": [
+  {
+   "from": "pending",
+   "to": "disp",
+   "label": "claim\nfence+1",
+   "color": "blue"
+  },
+  {
+   "from": "disp",
+   "to": "sub",
+   "label": "201 created\n409 adopted",
+   "color": "blue"
+  },
+  {
+   "from": "sub",
+   "to": "run",
+   "label": "pod running",
+   "color": "green"
+  },
+  {
+   "from": "pending",
+   "to": "canc",
+   "label": "cancel\nfirst",
+   "points": [
+    [
+     110,
+     350
+    ],
+    [
+     110,
+     700
+    ]
+   ],
+   "label_at": [
+    60,
+    520
+   ]
+  },
+  {
+   "from": "pending",
+   "to": "frej",
+   "label": "deadline\npassed",
+   "points": [
+    [
+     260,
+     350
+    ],
+    [
+     260,
+     560
+    ],
+    [
+     400,
+     560
+    ],
+    [
+     400,
+     700
+    ]
+   ],
+   "label_at": [
+    180,
+    610
+   ]
+  },
+  {
+   "from": "disp",
+   "to": "frej",
+   "label": "400/403\n404/422",
+   "color": "red",
+   "points": [
+    [
+     500,
+     350
+    ],
+    [
+     500,
+     700
+    ]
+   ],
+   "label_at": [
+    440,
+    470
+   ]
+  },
+  {
+   "from": "disp",
+   "to": "unk",
+   "label": "lease expired\nambiguous +\nnot found",
+   "color": "red",
+   "points": [
+    [
+     660,
+     350
+    ],
+    [
+     660,
+     700
+    ]
+   ],
+   "label_at": [
+    760,
+    590
+   ]
+  },
+  {
+   "from": "sub",
+   "to": "unk",
+   "label": "Job missing\nor replaced",
+   "color": "red",
+   "points": [
+    [
+     860,
+     350
+    ],
+    [
+     860,
+     700
+    ]
+   ],
+   "label_at": [
+    790,
+    480
+   ]
+  },
+  {
+   "from": "sub",
+   "to": "frun",
+   "label": "image error\npod refused",
+   "color": "red",
+   "points": [
+    [
+     1020,
+     350
+    ],
+    [
+     1020,
+     700
+    ]
+   ],
+   "label_at": [
+    940,
+    610
+   ]
+  },
+  {
+   "from": "run",
+   "to": "frun",
+   "label": "exit≠0",
+   "color": "red",
+   "points": [
+    [
+     1290,
+     350
+    ],
+    [
+     1290,
+     520
+    ],
+    [
+     1110,
+     520
+    ],
+    [
+     1110,
+     700
+    ]
+   ],
+   "label_at": [
+    1200,
+    490
+   ]
+  },
+  {
+   "from": "run",
+   "to": "tout",
+   "label": "Deadline\nExceeded",
+   "color": "red",
+   "points": [
+    [
+     1390,
+     350
+    ],
+    [
+     1390,
+     700
+    ]
+   ],
+   "label_at": [
+    1450,
+    600
+   ]
+  },
+  {
+   "from": "run",
+   "to": "succ",
+   "label": "Complete",
+   "color": "green",
+   "points": [
+    [
+     1470,
+     350
+    ],
+    [
+     1470,
+     450
+    ],
+    [
+     1680,
+     450
+    ],
+    [
+     1680,
+     700
+    ]
+   ],
+   "label_at": [
+    1600,
+    420
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 860,
+   "text": "Refused at admission → one FAILED fact, never PENDING.  Cancel after submit → Job deleted → CANCELLED (unless it already finished).",
+   "size": 17,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 895,
+   "text": "Claimable: PENDING, DISPATCHING, SUBMITTED, RUNNING.  UNKNOWN has no exit in v1: reconcile is planned (audit F-01, F-02).",
+   "size": 17,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 970,
+   "text": "blue = forward progress  ·  green = success path  ·  red = failure/uncertainty",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

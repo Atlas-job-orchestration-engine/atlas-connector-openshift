@@ -1,0 +1,400 @@
+{
+ "name": "audit-04-target-architecture",
+ "title": "Recommended target architecture (after Phase 0–3)",
+ "width": 1880,
+ "height": 960,
+ "nodes": [
+  {
+   "id": "frameA",
+   "x": 630,
+   "y": 80,
+   "w": 800,
+   "h": 800,
+   "label": "",
+   "fill": "none",
+   "shape": "rectangle",
+   "dashed": true,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "frameB",
+   "x": 1490,
+   "y": 330,
+   "w": 350,
+   "h": 270,
+   "label": "",
+   "fill": "none",
+   "shape": "rectangle",
+   "dashed": true,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 420,
+   "w": 200,
+   "h": 100,
+   "label": "Atlas\n(signed commands)",
+   "fill": "violet",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "kafka",
+   "x": 320,
+   "y": 400,
+   "w": 220,
+   "h": 140,
+   "label": "Kafka\nACLs as code",
+   "fill": "white",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "intake",
+   "x": 680,
+   "y": 140,
+   "w": 300,
+   "h": 120,
+   "label": "Intake\nvalidate · stage\nanswer rejects · back-pressure",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "engine",
+   "x": 680,
+   "y": 400,
+   "w": 300,
+   "h": 120,
+   "label": "Engine pools\nsubmit · reconcile\nobserve (bounded)",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "relay",
+   "x": 680,
+   "y": 660,
+   "w": 300,
+   "h": 100,
+   "label": "Batch relay\nasync sends",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "informer",
+   "x": 1080,
+   "y": 140,
+   "w": 300,
+   "h": 110,
+   "label": "Informer cache\nJobs + Pods",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "ledger",
+   "x": 1080,
+   "y": 400,
+   "w": 300,
+   "h": 130,
+   "label": "HA PostgreSQL\nPITR · retention\nUNCERTAIN state",
+   "fill": "yellow",
+   "shape": "ellipse",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "metrics",
+   "x": 1080,
+   "y": 690,
+   "w": 300,
+   "h": 110,
+   "label": "Metrics · SLO alerts\nwatchdog\n2 replicas + PDB",
+   "fill": "orange",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "kube",
+   "x": 1530,
+   "y": 140,
+   "w": 280,
+   "h": 110,
+   "label": "Kubernetes API\n(watch)",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "jobs",
+   "x": 1530,
+   "y": 410,
+   "w": 280,
+   "h": 120,
+   "label": "Job pods\nseparate namespace",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "kafka",
+   "label": "commands",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    280,
+    440
+   ]
+  },
+  {
+   "from": "kafka",
+   "to": "intake",
+   "label": "commands",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     540,
+     440
+    ],
+    [
+     600,
+     440
+    ],
+    [
+     600,
+     200
+    ],
+    [
+     680,
+     200
+    ]
+   ],
+   "label_at": [
+    560,
+    180
+   ]
+  },
+  {
+   "from": "relay",
+   "to": "kafka",
+   "label": "facts (batched)",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     680,
+     710
+    ],
+    [
+     600,
+     710
+    ],
+    [
+     600,
+     500
+    ],
+    [
+     540,
+     500
+    ]
+   ],
+   "label_at": [
+    560,
+    750
+   ]
+  },
+  {
+   "from": "engine",
+   "to": "ledger",
+   "label": "fenced batch claims",
+   "color": "black",
+   "both": true,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    1030,
+    388
+   ]
+  },
+  {
+   "from": "ledger",
+   "to": "relay",
+   "label": "publishable rows",
+   "color": "black",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     1150,
+     530
+    ],
+    [
+     1150,
+     610
+    ],
+    [
+     880,
+     610
+    ],
+    [
+     880,
+     660
+    ]
+   ],
+   "label_at": [
+    1010,
+    585
+   ]
+  },
+  {
+   "from": "informer",
+   "to": "engine",
+   "label": "events wake rows",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     1150,
+     250
+    ],
+    [
+     1150,
+     350
+    ],
+    [
+     900,
+     350
+    ],
+    [
+     900,
+     400
+    ]
+   ],
+   "label_at": [
+    1260,
+    335
+   ]
+  },
+  {
+   "from": "kube",
+   "to": "informer",
+   "label": "watch",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    1455,
+    170
+   ]
+  },
+  {
+   "from": "engine",
+   "to": "kube",
+   "label": "create / delete Job",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     760,
+     400
+    ],
+    [
+     760,
+     285
+    ],
+    [
+     1460,
+     285
+    ],
+    [
+     1460,
+     220
+    ],
+    [
+     1530,
+     220
+    ]
+   ],
+   "label_at": [
+    1560,
+    290
+   ]
+  },
+  {
+   "from": "kube",
+   "to": "jobs",
+   "label": "pods",
+   "color": "black",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    1720,
+    300
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 650,
+   "y": 100,
+   "text": "agent namespace (agent + ledger secrets)",
+   "size": 18,
+   "color": "black"
+  },
+  {
+   "x": 1500,
+   "y": 615,
+   "text": "jobs namespace · admission policy",
+   "size": 16,
+   "color": "black"
+  },
+  {
+   "x": 40,
+   "y": 910,
+   "text": "blue = commands / native calls · green = events / facts · black = storage · dashed = namespace boundary",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

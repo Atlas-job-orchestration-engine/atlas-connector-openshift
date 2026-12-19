@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "eventId": "6f1c2a9e-3b7d-4e2a-9c1f-0a8b7c6d5e4f",
+  "eventType": "EXECUTION_REQUESTED",
+  "occurredAt": "2026-12-16T04:15:25Z",
+  "tenantId": "atlas",
+  "applicationId": "payments-batch",
+  "workflowRunId": "eod-2026-12-16",
+  "nodeId": "codebase-health",
+  "jobRunId": "run-8841",
+  "attemptId": "run-8841-a1",
+  "attemptNumber": 1,
+  "connectorType": "OPENSHIFT",
+  "jobType": "CONTAINER_JOB",
+  "targetRef": "team-a-batch",
+  "targetVersion": 1,
+  "jobDefinitionVersion": 1,
+  "idempotencyKey": "atlas:run-8841:1",
+  "correlationId": "corr-eod-2026-12-16",
+  "effectivePriority": "STANDARD",
+  "submissionDeadlineAt": "2026-12-16T04:20:25Z",
+  "parameters": {
+    "definition": "codebase-health",
+    "env": {
+      "MAX_TODOS": "25"
+    }
+  },
+  "route": {
+    "workerId": "openshift-team-a-batch",
+    "routeVersion": 1
+  }
+}

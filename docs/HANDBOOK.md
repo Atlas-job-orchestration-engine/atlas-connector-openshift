@@ -211,16 +211,20 @@ PENDING ──claim──► DISPATCHING ──Job created──► SUBMITTED �
 | `activeDeadlineSeconds` exceeded | TIMED_OUT (`deadline exceeded`) |
 | `ErrImageNeverPull`, `InvalidImageName` … | FAILED right away (permanent) |
 | `ErrImagePull` / `ImagePullBackOff` for longer than the pull grace (default 120 s) | FAILED |
+| Pod refused by the API server: SCC, PodSecurity, LimitRange, admission webhook (`FailedCreate` event) | FAILED right away (`Failed/PodForbidden`, the API server's reason in the evidence) |
+| Pod waiting for namespace quota (`exceeded quota`) | still pending (evidence says so); TIMED_OUT at the deadline, with the reason |
+| Pod evicted (e.g. ephemeral storage over its limit) or OOM-killed | FAILED, evidence names it (`pod-reason=Evicted`, `terminated=OOMKilled`) |
 | Job deleted after a cancel | CANCELLED (`deleted on cancel`) |
 
 **What every Job looks like** (`JobSpecFactory`):
 - name from the idempotency key;
 - non-root, read-only root filesystem, all capabilities dropped, no privilege escalation;
-- CPU and memory requests equal to limits;
+- CPU, memory and ephemeral storage (256Mi: `/tmp` is a 64Mi emptyDir, plus logs) requests equal to limits;
 - `activeDeadlineSeconds` from the catalog, and no service-account token;
 - labels: `app.kubernetes.io/managed-by=atlas-openshift-agent`, plus `atlas.io/network=egress` only when the catalog
   allows network;
-- `ttlSecondsAfterFinished`, so finished Jobs are cleaned up.
+- `ttlSecondsAfterFinished` (default 24 h, `ATLAS_JOB_TTL_SECONDS`), so finished Jobs are cleaned up. It is also
+  the longest agent outage after which a finished attempt still reports its real outcome (later: UNKNOWN).
 
 ## 6. The ledger
 
@@ -403,10 +407,10 @@ atlas-connector-openshift/
 | --- | --- |
 | `base/agent.yaml` | The agent Deployment: no pinned UID, read-only filesystem, probes, settings from ConfigMap `atlas-agent-config`, Secrets `atlas-agent-ledger` / `atlas-agent-kafka` |
 | `base/rbac.yaml` | ServiceAccount + Role (Jobs, Pods, pod logs, this namespace only) + RoleBinding |
-| `base/network-policy.yaml` | Job pods get no network unless labelled `atlas.io/network=egress`; never inbound |
+| `base/network-policy.yaml` | Job pods get no network unless labelled `atlas.io/network=egress`; never inbound. An in-namespace ledger or Kafka accepts connections only from the agent (every overlay) |
 | `overlays/production/` | Real deployment: namespace, agent image digest, Kafka bootstrap, image pull secret |
 | `overlays/local-kind/` | kind cluster: namespace, throwaway ledger, local images |
-| `overlays/openshift-sandbox/` | A self-contained real OpenShift namespace: `kafka.yaml` (KRaft broker under any UID), `ledger.yaml` (sclorg PostgreSQL), `network-policy.yaml` (Kafka and ledger reachable only from the agent), `agent.Dockerfile` (runtime image for in-cluster binary builds), `kustomization.yaml` |
+| `overlays/openshift-sandbox/` | A self-contained real OpenShift namespace: `kafka.yaml` (KRaft broker under any UID), `ledger.yaml` (sclorg PostgreSQL), `agent.Dockerfile` (runtime image for in-cluster binary builds), `kustomization.yaml` |
 
 ### `local`, `scripts`
 
@@ -472,6 +476,7 @@ All settings are in `agent/src/main/resources/application.yaml`, set by environm
 | `ATLAS_REQUIRE_DIGEST` | false | refuse images not pinned by `@sha256:` |
 | `ATLAS_JOB_RUN_AS_USER` | empty | job UID. Empty on OpenShift (SCC assigns one), 65534 on plain Kubernetes |
 | `ATLAS_IMAGE_PULL_GRACE_SECONDS` | 120 | how long a pull error may last before FAILED |
+| `ATLAS_JOB_TTL_SECONDS` | 86400 | how long a finished Job stays readable (600..604800); keep it above your worst agent outage |
 | `ATLAS_HEARTBEAT_MS` | 15000 | heartbeat interval |
 | `ATLAS_KUBE_CONTEXT` | empty | kubeconfig context (agent outside the cluster only) |
 | `ATLAS_SIMULATOR_ENABLED` + profile `local-simulator` | false | run on the simulator, no cluster |

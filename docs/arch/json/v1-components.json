@@ -1,0 +1,71 @@
+{
+  "source": "§5",
+  "modules": [
+    {
+      "Module": "`platform/contracts`",
+      "Responsibility": "Message shapes and validation; JSON schemas and fixtures; adapter interfaces",
+      "Key classes": "`ExecutionCommand`, `ExecutionObservation`, `ConnectorHeartbeat`, `WorkerRoute`, `ContractJson`, `NativeExecutionAdapter`, `NativeObservationAdapter`",
+      "Depends on": "—"
+    },
+    {
+      "Module": "`platform/container-jobs`",
+      "Responsibility": "Platform-neutral catalog and admission (same rules for any container agent: OpenShift, Docker host, …)",
+      "Key classes": "`ContainerJobDefinition`, `ContainerJobCatalog`, `CatalogAdmission`, `AttemptNaming`, `AgentScope`",
+      "Depends on": "contracts"
+    },
+    {
+      "Module": "`platform/worker-runtime`",
+      "Responsibility": "The reliable engine any connector embeds: Kafka listener, ledger, loops, heartbeat, Flyway schema",
+      "Key classes": "`CommandListener`, `WorkerLedger`, `WorkerTasks`, `WorkerHeartbeat`, `WorkerRuntime`",
+      "Depends on": "contracts"
+    },
+    {
+      "Module": "`platform/testkit`",
+      "Responsibility": "Mock Atlas and a simulated provider for tests without a cluster",
+      "Key classes": "`MockAtlas`, `SimulatedProvider`",
+      "Depends on": "contracts"
+    },
+    {
+      "Module": "`adapter`",
+      "Responsibility": "Kubernetes/OpenShift specifics: build the Job, submit, observe, cancel, health",
+      "Key classes": "`JobSpecFactory`, `OpenShiftJobAdapter`, `JobStatusMapper`, `OpenShiftNaming`, `OpenShiftTarget`",
+      "Depends on": "contracts, container-jobs, fabric8"
+    },
+    {
+      "Module": "`agent`",
+      "Responsibility": "Spring Boot assembly + configuration + image (catalog baked in)",
+      "Key classes": "`OpenShiftAgent`, `application.yaml`, `Dockerfile`",
+      "Depends on": "all of the above"
+    },
+    {
+      "Module": "`integration-tests`",
+      "Responsibility": "Smoke tests against the simulator, kind and OpenShift",
+      "Key classes": "`OpenShiftAgentSmokeTest`, `OpenShiftAgentSimulatorSmokeTest`",
+      "Depends on": "agent, testkit"
+    },
+    {
+      "Module": "`catalog/`",
+      "Responsibility": "Reviewed job definitions",
+      "Key classes": "`container-jobs.yaml` (7 portable jobs), `smoke-tests.yaml` (5 test-only)",
+      "Depends on": "—"
+    },
+    {
+      "Module": "`deploy/`",
+      "Responsibility": "Kustomize base + overlays: `local-kind`, `openshift-sandbox`, `production`",
+      "Key classes": "RBAC, Deployment, NetworkPolicies",
+      "Depends on": "—"
+    },
+    {
+      "Module": "`apps/`",
+      "Responsibility": "Example job images (Python)",
+      "Key classes": "`codebase-health`, `host-benchmark`, `run-history-report`",
+      "Depends on": "—"
+    },
+    {
+      "Module": "`scripts/`",
+      "Responsibility": "`local.sh`, `openshift.sh`, `send-command.sh`, `watch-observations.sh`, `publish-images.sh`",
+      "Key classes": "—",
+      "Depends on": "—"
+    }
+  ]
+}

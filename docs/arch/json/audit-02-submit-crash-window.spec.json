@@ -1,0 +1,317 @@
+{
+ "name": "audit-02-submit-crash-window",
+ "title": "F-01: the submit crash window (duplicate execution path)",
+ "width": 1500,
+ "height": 980,
+ "nodes": [
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 420,
+   "w": 200,
+   "h": 90,
+   "label": "Atlas",
+   "fill": "violet",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "agentB",
+   "x": 330,
+   "y": 170,
+   "w": 280,
+   "h": 100,
+   "label": "Agent after restart",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "agentA",
+   "x": 330,
+   "y": 420,
+   "w": 280,
+   "h": 100,
+   "label": "Agent before crash\nclaim → submit",
+   "fill": "blue",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "ledger",
+   "x": 330,
+   "y": 680,
+   "w": 280,
+   "h": 130,
+   "label": "Ledger\nattempt = DISPATCHING\nlease 30 s",
+   "fill": "yellow",
+   "shape": "ellipse",
+   "dashed": false,
+   "size": 17,
+   "ink": "black"
+  },
+  {
+   "id": "kube",
+   "x": 760,
+   "y": 420,
+   "w": 260,
+   "h": 100,
+   "label": "Kubernetes API",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "job1",
+   "x": 1160,
+   "y": 420,
+   "w": 280,
+   "h": 100,
+   "label": "Job A runs\n(real side effects)",
+   "fill": "green",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  },
+  {
+   "id": "crash",
+   "x": 1160,
+   "y": 170,
+   "w": 280,
+   "h": 90,
+   "label": "pod killed\n(deploy uses Recreate)",
+   "fill": "red",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 18,
+   "ink": "black"
+  },
+  {
+   "id": "job2",
+   "x": 1160,
+   "y": 690,
+   "w": 280,
+   "h": 100,
+   "label": "Job B (new attempt)\nruns AGAIN",
+   "fill": "red",
+   "shape": "rectangle",
+   "dashed": false,
+   "size": 19,
+   "ink": "black"
+  }
+ ],
+ "edges": [
+  {
+   "from": "agentA",
+   "to": "ledger",
+   "label": "1 claim: PENDING\n→ DISPATCHING",
+   "color": "black",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    540,
+    615
+   ]
+  },
+  {
+   "from": "agentA",
+   "to": "kube",
+   "label": "2 POST Job",
+   "color": "blue",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    685,
+    450
+   ]
+  },
+  {
+   "from": "kube",
+   "to": "job1",
+   "label": "3 created",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "label_at": [
+    1090,
+    450
+   ]
+  },
+  {
+   "from": "crash",
+   "to": "agentA",
+   "label": "4 killed before\nrecordSubmission",
+   "color": "red",
+   "both": false,
+   "dashed": true,
+   "size": 16,
+   "points": [
+    [
+     1160,
+     200
+    ],
+    [
+     700,
+     200
+    ],
+    [
+     700,
+     370
+    ],
+    [
+     560,
+     370
+    ],
+    [
+     560,
+     420
+    ]
+   ],
+   "label_at": [
+    930,
+    160
+   ]
+  },
+  {
+   "from": "agentB",
+   "to": "ledger",
+   "label": "5 after 30 s:\nsees DISPATCHING",
+   "color": "black",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     330,
+     250
+    ],
+    [
+     290,
+     250
+    ],
+    [
+     290,
+     745
+    ],
+    [
+     330,
+     745
+    ]
+   ],
+   "label_at": [
+    190,
+    610
+   ]
+  },
+  {
+   "from": "agentB",
+   "to": "kube",
+   "label": "missing: look up Job\nby deterministic name",
+   "color": "gray",
+   "both": false,
+   "dashed": true,
+   "size": 16,
+   "points": [
+    [
+     610,
+     250
+    ],
+    [
+     890,
+     250
+    ],
+    [
+     890,
+     420
+    ]
+   ],
+   "label_at": [
+    1010,
+    290
+   ]
+  },
+  {
+   "from": "agentB",
+   "to": "atlas",
+   "label": "6 UNKNOWN fact\n(no lookup; final)",
+   "color": "green",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     330,
+     200
+    ],
+    [
+     140,
+     200
+    ],
+    [
+     140,
+     420
+    ]
+   ],
+   "label_at": [
+    235,
+    165
+   ]
+  },
+  {
+   "from": "atlas",
+   "to": "job2",
+   "label": "7 retry = new attempt, new Job name",
+   "color": "red",
+   "both": false,
+   "dashed": false,
+   "size": 16,
+   "points": [
+    [
+     40,
+     465
+    ],
+    [
+     20,
+     465
+    ],
+    [
+     20,
+     890
+    ],
+    [
+     1300,
+     890
+    ],
+    [
+     1300,
+     790
+    ]
+   ],
+   "label_at": [
+    720,
+    865
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 40,
+   "y": 950,
+   "text": "Fix (P0): treat DISPATCHING as 'reconcile': look up by name + idempotency key → SUBMITTED / resubmit / NOT_SUBMITTED",
+   "size": 16,
+   "color": "black"
+  }
+ ]
+}

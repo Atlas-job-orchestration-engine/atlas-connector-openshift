@@ -1,0 +1,300 @@
+{
+ "name": "v1-01-system-context",
+ "title": "v1 system context: Atlas ⇄ Kafka ⇄ one agent per namespace",
+ "width": 1900,
+ "height": 1080,
+ "nodes": [
+  {
+   "id": "atlas",
+   "x": 40,
+   "y": 380,
+   "w": 220,
+   "h": 140,
+   "label": "Atlas\ncoordinator\n(no cluster creds)",
+   "fill": "violet"
+  },
+  {
+   "id": "cmd",
+   "x": 360,
+   "y": 300,
+   "w": 300,
+   "h": 90,
+   "label": "command topic\n…command.openshift.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "obs",
+   "x": 360,
+   "y": 560,
+   "w": 300,
+   "h": 90,
+   "label": "observed topic\n…observed.openshift.<lane>.v1",
+   "fill": "orange"
+  },
+  {
+   "id": "frame",
+   "x": 720,
+   "y": 120,
+   "w": 1140,
+   "h": 800,
+   "label": "",
+   "fill": "none",
+   "dashed": true
+  },
+  {
+   "id": "agent",
+   "x": 840,
+   "y": 380,
+   "w": 300,
+   "h": 130,
+   "label": "Agent\nlistener · ledger loops\nadapter · heartbeat",
+   "fill": "blue"
+  },
+  {
+   "id": "ledger",
+   "x": 840,
+   "y": 720,
+   "w": 300,
+   "h": 130,
+   "label": "Ledger PostgreSQL\ninbox · intent · outbox",
+   "fill": "yellow",
+   "shape": "ellipse"
+  },
+  {
+   "id": "k8s",
+   "x": 1420,
+   "y": 200,
+   "w": 280,
+   "h": 90,
+   "label": "Kubernetes API\n(in-cluster)",
+   "fill": "green"
+  },
+  {
+   "id": "pods",
+   "x": 1420,
+   "y": 560,
+   "w": 280,
+   "h": 110,
+   "label": "Job pods\natlas-<hash>\nhardened · no network",
+   "fill": "green"
+  },
+  {
+   "id": "more",
+   "x": 360,
+   "y": 820,
+   "w": 300,
+   "h": 90,
+   "label": "more lanes\n(team-b-reports, …)",
+   "fill": "gray",
+   "dashed": true
+  }
+ ],
+ "edges": [
+  {
+   "from": "atlas",
+   "to": "cmd",
+   "label": "RUN / CANCEL",
+   "color": "blue",
+   "points": [
+    [
+     150,
+     380
+    ],
+    [
+     150,
+     345
+    ],
+    [
+     360,
+     345
+    ]
+   ],
+   "label_at": [
+    255,
+    318
+   ]
+  },
+  {
+   "from": "cmd",
+   "to": "agent",
+   "label": "consume\n(this lane only)",
+   "color": "blue",
+   "points": [
+    [
+     660,
+     345
+    ],
+    [
+     790,
+     345
+    ],
+    [
+     790,
+     420
+    ],
+    [
+     840,
+     420
+    ]
+   ],
+   "label_at": [
+    880,
+    295
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "obs",
+   "label": "facts (outbox relay)\n+ heartbeat 15 s",
+   "color": "green",
+   "points": [
+    [
+     840,
+     480
+    ],
+    [
+     770,
+     480
+    ],
+    [
+     770,
+     620
+    ],
+    [
+     660,
+     620
+    ]
+   ],
+   "label_at": [
+    520,
+    470
+   ]
+  },
+  {
+   "from": "obs",
+   "to": "atlas",
+   "label": "SUBMITTED …\nSUCCEEDED",
+   "color": "green",
+   "points": [
+    [
+     360,
+     605
+    ],
+    [
+     150,
+     605
+    ],
+    [
+     150,
+     520
+    ]
+   ],
+   "label_at": [
+    240,
+    655
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "ledger",
+   "label": "stage · claim · record\n(JDBC, one tx)",
+   "both": true,
+   "label_at": [
+    1060,
+    620
+   ]
+  },
+  {
+   "from": "agent",
+   "to": "k8s",
+   "label": "create / get / delete Job\n(Role: this namespace)",
+   "color": "blue",
+   "points": [
+    [
+     1140,
+     410
+    ],
+    [
+     1280,
+     410
+    ],
+    [
+     1280,
+     245
+    ],
+    [
+     1420,
+     245
+    ]
+   ],
+   "label_at": [
+    1420,
+    345
+   ]
+  },
+  {
+   "from": "k8s",
+   "to": "pods",
+   "label": "starts pod",
+   "color": "green"
+  },
+  {
+   "from": "pods",
+   "to": "agent",
+   "label": "Job + Pod status\nevery 2 s",
+   "color": "green",
+   "points": [
+    [
+     1420,
+     615
+    ],
+    [
+     1320,
+     615
+    ],
+    [
+     1320,
+     480
+    ],
+    [
+     1140,
+     480
+    ]
+   ],
+   "label_at": [
+    1250,
+    560
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "x": 740,
+   "y": 150,
+   "text": "namespace = lane (e.g. team-a-batch) · ServiceAccount + Role, no ClusterRole",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 360,
+   "y": 265,
+   "text": "Kafka · key tenant:jobRunId",
+   "size": 18,
+   "color": "gray"
+  },
+  {
+   "x": 1420,
+   "y": 700,
+   "text": "NetworkPolicy: deny all\n(egress only if network: true)\nledger & Kafka: agent only",
+   "size": 16,
+   "color": "gray"
+  },
+  {
+   "x": 40,
+   "y": 1040,
+   "text": "blue = commands/requests  ·  green = facts/status coming back  ·  black = ledger  ·  dashed = other lanes",
+   "size": 16,
+   "color": "gray"
+  }
+ ]
+}

@@ -1,0 +1,147 @@
+{
+  "weights_note": "baseline weights; DR scored provisionally (range 25–50)",
+  "dimensions": [
+    {
+      "Dimension": "Architectural foundations",
+      "Weight": "8%",
+      "Score": "78",
+      "Weighted": "6.24",
+      "Key evidence": "Clean adapter/runtime split, catalog-only, deterministic naming",
+      "Blocking findings": "—",
+      "Confidence / verification": "High / verified (code)"
+    },
+    {
+      "Dimension": "Functional correctness & integrity",
+      "Weight": "14%",
+      "Score": "62",
+      "Weighted": "8.68",
+      "Key evidence": "Inbox/fingerprints, 409 adoption are strong; terminal UNKNOWN, no reconcile, cancel races",
+      "Blocking findings": "F-01, F-02, F-11",
+      "Confidence / verification": "High / verified (code)"
+    },
+    {
+      "Dimension": "Scalability & capacity",
+      "Weight": "8%",
+      "Score": "40",
+      "Weighted": "3.20",
+      "Key evidence": "1 row/200 ms loops; polling; single replica",
+      "Blocking findings": "F-03, F-04, F-22",
+      "Confidence / verification": "High (structure) / unmeasured"
+    },
+    {
+      "Dimension": "Performance & timing",
+      "Weight": "7%",
+      "Score": "55",
+      "Weighted": "3.85",
+      "Key evidence": "≥2 s observation latency, linear degradation; mixed clocks",
+      "Blocking findings": "F-03, F-12",
+      "Confidence / verification": "Moderate / unmeasured"
+    },
+    {
+      "Dimension": "Concurrency & distributed correctness",
+      "Weight": "12%",
+      "Score": "68",
+      "Weighted": "8.16",
+      "Key evidence": "Fence + lease on writes, SKIP LOCKED, ordered outbox; DISPATCHING expiry unsafe",
+      "Blocking findings": "F-01, F-11, F-12",
+      "Confidence / verification": "High / multi-instance untested"
+    },
+    {
+      "Dimension": "Resilience & fault tolerance",
+      "Weight": "12%",
+      "Score": "58",
+      "Weighted": "6.96",
+      "Key evidence": "Kafka/DB outages tolerated; single replica, no timeouts, poison-pill halt",
+      "Blocking findings": "F-07, F-08, F-20",
+      "Confidence / verification": "High / drills not run"
+    },
+    {
+      "Dimension": "Data integrity & durability",
+      "Weight": "9%",
+      "Score": "55",
+      "Weighted": "4.95",
+      "Key evidence": "Transactional outbox; no retention; ephemeral ledgers outside prod",
+      "Blocking findings": "F-06, F-17",
+      "Confidence / verification": "High / prod DB unverified"
+    },
+    {
+      "Dimension": "Messaging & integrations",
+      "Weight": "6%",
+      "Score": "72",
+      "Weighted": "4.32",
+      "Key evidence": "Correct keys/order, at-least-once; silent quarantine; strict version",
+      "Blocking findings": "F-05, F-13, F-19",
+      "Confidence / verification": "High"
+    },
+    {
+      "Dimension": "Security & compliance",
+      "Weight": "8%",
+      "Score": "70",
+      "Weighted": "5.60",
+      "Key evidence": "Hardened pods, RBAC, NetPol; trust = Kafka ACL; namespace co-tenancy",
+      "Blocking findings": "F-14, F-15, F-16",
+      "Confidence / verification": "Moderate / ACLs unverified"
+    },
+    {
+      "Dimension": "Observability & operations",
+      "Weight": "4%",
+      "Score": "40",
+      "Weighted": "1.60",
+      "Key evidence": "Health + heartbeat counts only; no metrics/tracing/alerts",
+      "Blocking findings": "F-09",
+      "Confidence / verification": "High"
+    },
+    {
+      "Dimension": "Infrastructure & deployment",
+      "Weight": "3%",
+      "Score": "60",
+      "Weighted": "1.80",
+      "Key evidence": "Kustomize overlays, digest pinning in prod; Recreate, no PDB",
+      "Blocking findings": "F-07, F-16",
+      "Confidence / verification": "High"
+    },
+    {
+      "Dimension": "Disaster recovery",
+      "Weight": "4%",
+      "Score": "35 (range 25–50)",
+      "Weighted": "1.40",
+      "Key evidence": "No RPO/RTO, no backup/restore evidence",
+      "Blocking findings": "F-17",
+      "Confidence / verification": "Low / unverified"
+    },
+    {
+      "Dimension": "Testing & QA",
+      "Weight": "3%",
+      "Score": "50",
+      "Weighted": "1.50",
+      "Key evidence": "Good unit + Testcontainers + sandbox E2E; no concurrency/load/chaos",
+      "Blocking findings": "F-18",
+      "Confidence / verification": "High"
+    },
+    {
+      "Dimension": "Maintainability & cost",
+      "Weight": "2%",
+      "Score": "78",
+      "Weighted": "1.56",
+      "Key evidence": "Small, readable, documented; formatter now enforced",
+      "Blocking findings": "—",
+      "Confidence / verification": "High"
+    },
+    {
+      "Dimension": "**Total**",
+      "Weight": "**100%**",
+      "Score": "",
+      "Weighted": "**59.8 ≈ 60**",
+      "Key evidence": "",
+      "Blocking findings": "",
+      "Confidence / verification": ""
+    }
+  ],
+  "assessments": {
+    "architecture_design": 70,
+    "implementation": 74,
+    "operational_readiness": 42,
+    "production_readiness_stated_scale": 30,
+    "evidence_coverage": 45
+  }
+}
