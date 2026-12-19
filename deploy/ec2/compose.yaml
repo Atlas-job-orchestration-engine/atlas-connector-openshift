@@ -1,0 +1,74 @@
+# The OpenShift agent on a Docker host (EC2 in the Atlas VPC), Jobs in an OpenShift namespace.
+# Prepare secrets/ with scripts/remote-agent.sh (see README.md), copy agent.env.example to agent.env, then:
+#   docker compose -f deploy/ec2/compose.yaml up -d --build
+# Two agent replicas share the ledger and the Kafka consumer group (fenced claims): one may crash or be
+# restarted while the other keeps the lane running.
+name: atlas-openshift-agent
+services:
+  ledger:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: [secrets/ledger.env]
+    environment:
+      POSTGRES_DB: atlas_agent
+      POSTGRES_USER: atlas_agent
+    volumes: [ledger-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas_agent -d atlas_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  agent:
+    build: {context: ../.., dockerfile: agent/Dockerfile}
+    image: ${AGENT_IMAGE:-atlas-openshift-agent:local}
+    restart: unless-stopped
+    deploy: {replicas: 2}
+    # The image keeps /app group-0 readable; running as the host user lets it read the mode-600 secrets.
+    user: "${AGENT_UID:-1000}:0"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    env_file: [agent.env, secrets/ledger.env, secrets/kafka.env]
+    volumes:
+      - ./secrets/kubeconfig:/etc/atlas/kubeconfig:ro
+      - ./secrets/kafka-ca.pem:/etc/atlas/kafka-ca.pem:ro
+      - ./secrets/catalog:/etc/atlas/catalog:ro
+    depends_on:
+      ledger: {condition: service_healthy}
+    stop_grace_period: 45s
+    healthcheck:
+      # bash, not sh: /dev/tcp is a bash feature (the image has no curl).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 5s
+      start_period: 90s
+      retries: 4
+    logging:
+      driver: json-file
+      options: {max-size: 20m, max-file: "5"}
+
+  # Nightly logical backup of the ledger; the newest 7 are kept (restore: pg_restore -d atlas_agent <file>).
+  # For production use a managed PostgreSQL with point-in-time recovery instead (audit F-17).
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: [secrets/ledger.env]
+    environment: {PGHOST: ledger, PGUSER: atlas_agent, PGDATABASE: atlas_agent}
+    volumes: [./backups:/backups]
+    depends_on:
+      ledger: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        export PGPASSWORD="$$POSTGRES_PASSWORD"
+        while true; do
+          f=/backups/ledger-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          pg_dump -Fc -f "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "backup $$f"
+          ls -1t /backups/ledger-*.dump 2>/dev/null | tail -n +8 | xargs -r rm -f
+          sleep 86400
+        done
+
+volumes:
+  ledger-data:

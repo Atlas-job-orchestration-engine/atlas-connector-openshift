@@ -1,0 +1,8 @@
+# A non-expiring token for the agent's ServiceAccount (Role: Jobs, Pods, logs, events of this namespace only).
+# Rotate by deleting this Secret and re-running scripts/remote-agent.sh prepare.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: atlas-openshift-agent-token
+  annotations: {kubernetes.io/service-account.name: atlas-openshift-agent}
+type: kubernetes.io/service-account-token

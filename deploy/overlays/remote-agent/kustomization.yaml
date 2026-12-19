@@ -1,0 +1,20 @@
+# The OpenShift side of an agent that runs OUTSIDE the cluster (for example on EC2 next to the Atlas Kafka):
+# the agent's ServiceAccount + namespace-only Role, the job NetworkPolicies, and a long-lived token for that
+# ServiceAccount. No agent Deployment runs here. Applied by scripts/remote-agent.sh prepare.
+#   oc -n <namespace> apply -k deploy/overlays/remote-agent
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - token.yaml
+patches:
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: atlas-openshift-agent}
+  - patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: {name: atlas-openshift-agent}

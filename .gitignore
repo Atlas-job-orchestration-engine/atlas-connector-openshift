@@ -19,3 +19,14 @@
 __pycache__/
 *.pyc
 local/.run/
+# EC2 agent bundle: generated credentials, local settings and ledger backups never leave the host
+deploy/ec2/secrets/
+deploy/ec2/agent.env
+deploy/ec2/backups/
+# Atlas Kafka credentials and CA kept next to team-kafka.md
+client.properties
+atlaswg.conf
+kafka-password.txt
+kafka-config.json
+team-kafka.md
+atlas-kafka-ca.pem
